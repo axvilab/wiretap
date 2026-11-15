@@ -32,3 +32,4 @@ mysql-data/
 .env
 .env.local
 /.playwright-mcp/
+
