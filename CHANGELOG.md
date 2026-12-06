@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.1
+
+No code changes. A maintenance release so the published version and the repository agree again.
+
+- `CONTRIBUTING.md` describes the project layout, the tech stack and how to work on it.
+- The README links the author's books.
+
 ## 0.1.0
 
 First public release. This is an early version: expect rough edges and breaking changes
