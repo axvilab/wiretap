@@ -1,0 +1,54 @@
+---
+title: Settings
+summary: Every environment variable of the Wiretap server and of its Laravel package.
+order: 1
+---
+
+# Settings
+
+## The server
+
+| Variable | Default | What it does |
+|---|---|---|
+| `WIRETAP_PASSWORD` | none | the password of the pages; without it they are open |
+| `WIRETAP_INGEST_KEY` | none | the key an application must send; without it anyone may send |
+| `WIRETAP_RETENTION_DAYS` | `7` | how many days data is kept |
+| `WIRETAP_STORAGE_PATH` | `/data/wiretap.duckdb` in the image | the file with the data |
+| `WIRETAP_WEB_PORT` | `8080` | the pages |
+| `WIRETAP_INGEST_PORT` | `9090` | takes data |
+| `WIRETAP_SMTP_PORT` | `1025` | takes emails |
+| `WIRETAP_APP_URL` | none | the application, to [run things again](../guide/replay.md) |
+| `WIRETAP_REPLAY_SECRET` | none | the same secret as in the application |
+| `WIRETAP_REDIS_ADDR` | none | reads from Redis too, such as `redis:6379` |
+| `WIRETAP_REDIS_PASSWORD`, `WIRETAP_REDIS_DB` | none, `0` | for that Redis |
+| `WIRETAP_REDIS_QUEUE` | `wiretap:events` | the list it reads |
+| `WIRETAP_BATCH_SIZE`, `WIRETAP_FLUSH_MS` | `100`, `500` | how many events, or milliseconds, are written at once |
+
+## The package
+
+In the application's `.env`:
+
+| Variable | Default | What it does |
+|---|---|---|
+| `WIRETAP_ENABLED` | `false` | turns it on |
+| `WIRETAP_URL` | `http://localhost:9090/ingest` | the server |
+| `WIRETAP_INGEST_KEY` | none | the server's key |
+| `WIRETAP_DRIVER` | `http` | how data is sent: `http` or `redis` |
+| `WIRETAP_TIMEOUT_MS` | `50` | the longest it waits for the server, in milliseconds |
+| `WIRETAP_MAX_PAYLOAD_BYTES` | `52428800` | more than this is dropped |
+| `WIRETAP_REDIS_CONNECTION` | `default` | the connection of `config/database.php` |
+| `WIRETAP_REDIS_QUEUE` | `wiretap:events` | the list it writes to |
+| `WIRETAP_REPLAY_ENABLED` | `false` | lets the server [run things again](../guide/replay.md) |
+| `WIRETAP_REPLAY_SECRET` | none | the secret for that |
+
+[What is collected](../guide/collecting.md) is in `config/wiretap.php`.
+
+## Redis
+
+With many requests, let the application write to Redis and the server read from there:
+
+```env
+WIRETAP_DRIVER=redis
+```
+
+and on the server `WIRETAP_REDIS_ADDR=redis:6379`. The application needs the extension `redis` or the package `predis/predis`.
