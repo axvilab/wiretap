@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.2
+
+No change in how it works.
+
+- The documentation is in pages, in `docs/`, and the READMEs are short.
+- The package's README names the right command, `php artisan wiretap:replay-secret`.
+
 ## 0.1.1
 
 No code changes. A maintenance release so the published version and the repository agree again.
