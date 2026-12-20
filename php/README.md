@@ -33,7 +33,7 @@ The value appears in Wiretap, and the page stays as it was.
 ## Documentation
 
 - [What is collected](https://github.com/axvilab/wiretap/blob/master/docs/guide/collecting.md): turn kinds off, leave out the noise, hide private fields
-- [Run it again](https://github.com/axvilab/wiretap/blob/master/docs/guide/replay.md): requests, jobs and commands
+- [Retry a failed job](https://github.com/axvilab/wiretap/blob/master/docs/guide/replay.md)
 - [Settings](https://github.com/axvilab/wiretap/blob/master/docs/reference/settings.md#the-package)
 - [Every page](https://github.com/axvilab/wiretap/blob/master/docs/index.md)
 

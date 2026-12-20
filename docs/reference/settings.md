@@ -17,7 +17,7 @@ order: 1
 | `WIRETAP_WEB_PORT` | `8080` | the pages |
 | `WIRETAP_INGEST_PORT` | `9090` | takes data |
 | `WIRETAP_SMTP_PORT` | `1025` | takes emails |
-| `WIRETAP_APP_URL` | none | the application, to [run things again](../guide/replay.md) |
+| `WIRETAP_APP_URL` | none | the application, to [retry failed jobs](../guide/replay.md) |
 | `WIRETAP_REPLAY_SECRET` | none | the same secret as in the application |
 | `WIRETAP_REDIS_ADDR` | none | reads from Redis too, such as `redis:6379` |
 | `WIRETAP_REDIS_PASSWORD`, `WIRETAP_REDIS_DB` | none, `0` | for that Redis |
@@ -39,7 +39,7 @@ In the application's `.env`:
 | `WIRETAP_MAX_PAYLOAD_BYTES` | `52428800` | more than this is dropped |
 | `WIRETAP_REDIS_CONNECTION` | `default` | the connection of `config/database.php` |
 | `WIRETAP_REDIS_QUEUE` | `wiretap:events` | the list it writes to |
-| `WIRETAP_REPLAY_ENABLED` | `false` | lets the server [run things again](../guide/replay.md) |
+| `WIRETAP_REPLAY_ENABLED` | on in `local` only | lets the server [retry a failed job](../guide/replay.md); `true` or `false` decides in any environment |
 | `WIRETAP_REPLAY_SECRET` | none | the secret for that |
 
 [What is collected](../guide/collecting.md) is in `config/wiretap.php`.

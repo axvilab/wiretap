@@ -24,8 +24,10 @@ return [
         ],
     ],
 
+    // Lets the server retry a failed job (queue:retry by id). On in the local environment unless
+    // set to false; anywhere else only when set to true.
     'replay' => [
-        'enabled' => env('WIRETAP_REPLAY_ENABLED', false),
+        'enabled' => env('WIRETAP_REPLAY_ENABLED'),
         'secret' => env('WIRETAP_REPLAY_SECRET', ''),
     ],
 

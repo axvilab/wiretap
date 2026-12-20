@@ -1,36 +1,32 @@
 ---
-title: Run it again
-summary: Repeat a request, retry a failed job or run a command again from Wiretap.
+title: Retry a failed job
+summary: Retry a failed job of a Laravel application from Wiretap.
 order: 4
 ---
 
-# Run it again
+# Retry a failed job
 
-From its page in Wiretap you can send a request again, retry a failed job, start a job with other data, repeat a broadcast or run an artisan
-command.
+The package gives the server one route, `POST /_wiretap/retry-job`. It takes the id or uuid of a failed job and runs Laravel's own
+`queue:retry` for it. The job's data comes from the application's failed jobs table, never from the caller, and nothing else can be run
+through it.
 
 ## Turn it on
 
-It is off at first. In the application:
+It is on in the `local` environment. Anywhere else it is on only with:
 
 ```env
 WIRETAP_REPLAY_ENABLED=true
 ```
 
+and `WIRETAP_REPLAY_ENABLED=false` turns it off everywhere. It also needs a secret:
+
 ```bash
 php artisan wiretap:replay-secret
 ```
 
-writes a secret into `.env` as `WIRETAP_REPLAY_SECRET`. Give the server the same one, and say where the application is:
-
-```env
-WIRETAP_REPLAY_SECRET=wt_...
-WIRETAP_APP_URL=http://app:8000
-```
+writes one into `.env` as `WIRETAP_REPLAY_SECRET`. A call without the same secret in the `X-Wiretap-Secret` header is refused, and the
+route takes at most 30 calls a minute.
 
 ## Before you do it in production
 
-**Whoever has the secret can run jobs and artisan commands in your application.** Turn it on in production only if you need it. Then keep the server behind
-[a password](../start/production.md) and away from the internet.
-
-A repeated request does again what it did: an order is placed twice and an email is sent twice.
+A retried job does again what it did: an order is processed twice and an email is sent twice.

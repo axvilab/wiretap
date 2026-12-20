@@ -880,15 +880,11 @@ class WiretapServiceProvider extends ServiceProvider
 
     protected function registerReplayRoutes(): void
     {
-        if (! config('wiretap.replay.enabled', false)) {
+        if (! ReplayController::allowed()) {
             return;
         }
 
-        Route::prefix('_wiretap')->group(function () {
-            Route::post('retry-job', [ReplayController::class, 'retryJob']);
-            Route::post('dispatch-job', [ReplayController::class, 'dispatchJob']);
-            Route::post('replay-broadcast', [ReplayController::class, 'replayBroadcast']);
-            Route::post('replay-command', [ReplayController::class, 'replayCommand']);
-        });
+        Route::post('_wiretap/retry-job', [ReplayController::class, 'retryJob'])
+            ->middleware(\Illuminate\Routing\Middleware\ThrottleRequests::class . ':30,1');
     }
 }
