@@ -6,13 +6,13 @@ on:
     paths:
       - "server/**"
       - "test-apps/**"
-      - "laravel-package/**"
+      - "php/**"
       - ".github/workflows/server.yml"
   pull_request:
     paths:
       - "server/**"
       - "test-apps/**"
-      - "laravel-package/**"
+      - "php/**"
       - ".github/workflows/server.yml"
 
 concurrency:
@@ -29,8 +29,8 @@ env:
   CARGO_PROFILE_TEST_DEBUG: "0"
   RUST_TOOLCHAIN: "1.99"
   # The PHP test app and the package it installs, for the format v1 end-to-end check
-  PHP_APP: test-apps/laravel-12
-  PHP_PACKAGE: laravel-package
+  PHP_APP: test-apps/php
+  PHP_PACKAGE: php
   # The Laravel Rust test app, for the OpenTelemetry end-to-end check
   RUST_APP: test-apps/rust
   WIRETAP_PASSWORD: ci-password
@@ -150,7 +150,7 @@ jobs:
           sudo mkdir -p /var/www/packages
           sudo ln -s "$GITHUB_WORKSPACE/$PHP_PACKAGE" /var/www/packages/wiretap
           cp .env.example .env
-          composer install --no-interaction --no-progress
+          composer update --no-interaction --no-progress
           php artisan key:generate --force
           php artisan migrate --force
       - name: Use the PHP test app
