@@ -27,7 +27,7 @@ class ModelListenerTest extends TestCase
 
         event('eloquent.created: App\\Models\\TestModel', [new TestModel()]);
 
-        $events = array_filter(Wiretap::$buffer, fn ($e) => $e['type'] === 'model');
+        $events = array_filter(Wiretap::events(), fn ($e) => $e['type'] === 'model');
         $this->assertNotEmpty($events);
 
         $event = array_values($events)[0];
@@ -41,7 +41,7 @@ class ModelListenerTest extends TestCase
 
         event('eloquent.updated: App\\Models\\TestModel', [new TestModel()]);
 
-        $events = array_filter(Wiretap::$buffer, fn ($e) => $e['type'] === 'model');
+        $events = array_filter(Wiretap::events(), fn ($e) => $e['type'] === 'model');
         $this->assertNotEmpty($events);
 
         $event = array_values($events)[0];
@@ -54,7 +54,7 @@ class ModelListenerTest extends TestCase
 
         event('eloquent.deleted: App\\Models\\TestModel', [new TestModel()]);
 
-        $events = array_filter(Wiretap::$buffer, fn ($e) => $e['type'] === 'model');
+        $events = array_filter(Wiretap::events(), fn ($e) => $e['type'] === 'model');
         $this->assertNotEmpty($events);
 
         $event = array_values($events)[0];
@@ -65,7 +65,7 @@ class ModelListenerTest extends TestCase
     {
         event('eloquent.created: App\\Models\\TestModel', [new TestModel()]);
 
-        $this->assertEmpty(Wiretap::$buffer);
+        $this->assertEmpty(Wiretap::events());
     }
 
     public function test_model_event_captures_key(): void
@@ -76,7 +76,7 @@ class ModelListenerTest extends TestCase
         $model->id = 42;
         event('eloquent.created: App\\Models\\TestModel', [$model]);
 
-        $events = array_filter(Wiretap::$buffer, fn ($e) => $e['type'] === 'model');
+        $events = array_filter(Wiretap::events(), fn ($e) => $e['type'] === 'model');
         $event = array_values($events)[0];
         $this->assertEquals(42, $event['data']['key']);
     }

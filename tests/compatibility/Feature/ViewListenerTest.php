@@ -49,7 +49,7 @@ class ViewListenerTest extends TestCase
         // In testbench, views may not exist. Test the mechanism directly.
         Wiretap::send('view', ['name' => 'welcome', 'path' => '/views/welcome.blade.php']);
 
-        $events = array_filter(Wiretap::$buffer, fn ($e) => $e['type'] === 'view');
+        $events = array_filter(Wiretap::events(), fn ($e) => $e['type'] === 'view');
         $this->assertNotEmpty($events);
 
         $event = array_values($events)[0];
@@ -58,7 +58,7 @@ class ViewListenerTest extends TestCase
 
     public function test_view_event_not_captured_without_rid(): void
     {
-        $this->assertEmpty(Wiretap::$buffer);
+        $this->assertEmpty(Wiretap::events());
     }
 
     public function test_view_event_not_captured_when_disabled(): void

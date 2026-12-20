@@ -22,7 +22,8 @@ class WiretapMiddleware
             return $next($request);
         }
 
-        Wiretap::start();
+        // A caller that sends `traceparent` gets this request in its own trace.
+        Wiretap::start('request', TraceContext::parse($request->header('traceparent')), '', static::startedAt($request));
 
         $data = [
             'method' => $request->method(),
@@ -32,9 +33,9 @@ class WiretapMiddleware
 
         $bodyFilter = config('wiretap.requests.body', 'all');
         if ($bodyFilter !== 'none') {
+            // Secret headers (cookie, authorization, tokens) are masked when the event is recorded.
             $data['headers'] = collect($request->headers->all())
                 ->map(fn ($v) => $v[0] ?? '')
-                ->except(['cookie', 'authorization'])
                 ->toArray();
 
             $input = $request->all();
@@ -53,16 +54,40 @@ class WiretapMiddleware
 
     public function terminate(Request $request, Response $response): void
     {
-        if (Wiretap::$rid === '') {
+        $frame = Wiretap::find('request');
+        if ($frame === null) {
             return;
         }
 
+        $frame->status = $response->getStatusCode();
         Wiretap::send('request.end', [
             'status' => $response->getStatusCode(),
-            'duration_ms' => round((microtime(true) - Wiretap::$startTime) * 1000, 2),
+            'duration_ms' => round((microtime(true) - $frame->startedAt) * 1000, 2),
             'memory_mb' => round(memory_get_usage(true) / 1024 / 1024, 2),
         ]);
 
-        Wiretap::flush();
+        Wiretap::finish($frame);
+    }
+
+    /**
+     * When the request came in: the server's time for it, or when Laravel started. Under Octane
+     * LARAVEL_START is when the worker started, so it is used only outside Octane, and a time
+     * older than a minute belongs to something else.
+     */
+    protected static function startedAt(Request $request): ?float
+    {
+        $now = microtime(true);
+        $times = [$request->server('REQUEST_TIME_FLOAT')];
+        if (! isset($_SERVER['LARAVEL_OCTANE']) && defined('LARAVEL_START')) {
+            $times[] = LARAVEL_START;
+        }
+
+        foreach ($times as $time) {
+            if (is_numeric($time) && $time <= $now && $now - $time < 60) {
+                return (float) $time;
+            }
+        }
+
+        return null;
     }
 }

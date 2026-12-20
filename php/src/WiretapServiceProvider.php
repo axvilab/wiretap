@@ -18,16 +18,22 @@ use Illuminate\Mail\Events\MessageSending;
 use Illuminate\Mail\Events\MessageSent;
 use Illuminate\Notifications\Events\NotificationSending;
 use Illuminate\Notifications\Events\NotificationSent;
+use Illuminate\Contracts\Queue\Job;
+use Illuminate\Queue\Events\JobExceptionOccurred;
 use Illuminate\Queue\Events\JobFailed;
 use Illuminate\Queue\Events\JobProcessed;
 use Illuminate\Queue\Events\JobProcessing;
-use Illuminate\Queue\Events\JobQueued;
+use Illuminate\Queue\Events\JobReleasedAfterException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
+use GuzzleHttp\Promise\Create;
+use Psr\Http\Message\RequestInterface;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\StreamInterface;
 
 class WiretapServiceProvider extends ServiceProvider
 {
@@ -41,11 +47,12 @@ class WiretapServiceProvider extends ServiceProvider
             return match ($driver) {
                 'http' => new HttpDriver(
                     endpoint: config('wiretap.drivers.http.endpoint', 'http://localhost:9090/ingest'),
-                    timeoutMs: config('wiretap.drivers.http.timeout_ms', 50),
+                    timeoutMs: (int) config('wiretap.drivers.http.timeout_ms', 50),
                 ),
                 'redis' => new RedisDriver(
                     connection: config('wiretap.drivers.redis.connection', 'default'),
                     queue: config('wiretap.drivers.redis.queue', 'wiretap:events'),
+                    maxLength: (int) config('wiretap.drivers.redis.max_length', 10000),
                 ),
                 default => new HttpDriver(config('wiretap.drivers.http.endpoint')),
             };
@@ -67,9 +74,18 @@ class WiretapServiceProvider extends ServiceProvider
             return;
         }
 
+        Wiretap::registerShutdown();
+
+        // Octane keeps the process between requests: whatever a request left open is not the
+        // next one's.
+        Event::listen('Laravel\\Octane\\Events\\RequestReceived', fn () => Wiretap::reset());
+        Event::listen('Laravel\\Octane\\Events\\TaskReceived', fn () => Wiretap::reset());
+        Event::listen('Laravel\\Octane\\Events\\TickReceived', fn () => Wiretap::reset());
+
         /** @var \Illuminate\Foundation\Http\Kernel $kernel */
         $kernel = $this->app->make(Kernel::class);
-        $kernel->pushMiddleware(WiretapMiddleware::class);
+        // First, so the time and the queries of the other middleware are in the trace.
+        $kernel->prependMiddleware(WiretapMiddleware::class);
 
         $this->registerQueryListener();
         $this->registerExceptionHandler();
@@ -99,7 +115,7 @@ class WiretapServiceProvider extends ServiceProvider
         }
 
         DB::listen(function (QueryExecuted $query) {
-            if (Wiretap::$rid === '') {
+            if (! Wiretap::active()) {
                 return;
             }
             if (Wiretap::shouldIgnore('queries', $query->sql)) {
@@ -107,7 +123,7 @@ class WiretapServiceProvider extends ServiceProvider
             }
             Wiretap::send('query', [
                 'sql' => $query->sql,
-                'bindings' => $query->bindings,
+                'bindings' => Wiretap::redactor()->bindings($query->sql, Wiretap::bindings($query->bindings)),
                 'time_ms' => $query->time,
                 'connection' => $query->connectionName,
             ]);
@@ -122,20 +138,29 @@ class WiretapServiceProvider extends ServiceProvider
 
         $this->app->make(\Illuminate\Contracts\Debug\ExceptionHandler::class)
             ->reportable(function (\Throwable $e) {
-                if (Wiretap::$rid === '') {
-                    return;
-                }
-                if (Wiretap::shouldIgnore('exceptions', get_class($e))) {
-                    return;
-                }
-                Wiretap::send('exception', [
-                    'class' => get_class($e),
-                    'message' => $e->getMessage(),
-                    'file' => $e->getFile(),
-                    'line' => $e->getLine(),
-                    'trace' => array_slice($e->getTrace(), 0, 10),
-                ]);
+                static::recordException($e);
             });
+    }
+
+    protected static function recordException(\Throwable $e): void
+    {
+        if (! Wiretap::active() || ! config('wiretap.exceptions.enabled', true)) {
+            return;
+        }
+        if (Wiretap::shouldIgnore('exceptions', get_class($e))) {
+            return;
+        }
+        Wiretap::send('exception', [
+            'class' => get_class($e),
+            'message' => $e->getMessage(),
+            'file' => $e->getFile(),
+            'line' => $e->getLine(),
+            // Without the arguments of each call: they can hold the password given to Hash::check.
+            'trace' => array_map(
+                fn (array $frame) => array_diff_key($frame, ['args' => true]),
+                array_slice($e->getTrace(), 0, 10),
+            ),
+        ]);
     }
 
     protected function registerJobListeners(): void
@@ -144,24 +169,31 @@ class WiretapServiceProvider extends ServiceProvider
             return;
         }
 
+        // Every job carries the trace that queued it, in the same `trace` field Laravel Rust and
+        // Laravel Go use, so its worker (PHP or not) continues that trace.
+        \Illuminate\Queue\Queue::createPayloadUsing(
+            fn ($connection, $queue, array $payload) => static::tracePayload($connection, $queue, $payload)
+        );
+
         Queue::before(function (JobProcessing $event) {
             if (Wiretap::shouldIgnore('jobs', $event->job->resolveName())) {
                 return;
             }
-            // Each job gets its own rid
-            Wiretap::start();
+
+            $payload = $event->job->payload();
+            Wiretap::start('job', TraceContext::parse($payload['trace']['traceparent'] ?? null), (string) $event->job->uuid());
 
             $jobData = [
                 'job_uuid' => $event->job->uuid(),
                 'job_class' => $event->job->resolveName(),
                 'queue' => $event->job->getQueue(),
+                'attempt' => $event->job->attempts(),
             ];
 
-            // Capture job payload for replay
+            // The job's public properties
             try {
-                $queuePayload = $event->job->payload();
-                $serialized = $queuePayload['data']['command'] ?? '';
-                if ($serialized !== '') {
+                $serialized = $payload['data']['command'] ?? '';
+                if (is_string($serialized) && $serialized !== '') {
                     $jobObject = unserialize($serialized);
                     $properties = Wiretap::extractJobProperties($jobObject);
                     $properties = Wiretap::maskSensitive($properties);
@@ -170,7 +202,6 @@ class WiretapServiceProvider extends ServiceProvider
                     if ($filtered !== null) {
                         $jobData['job_payload'] = $filtered;
                     }
-                    $jobData['job_serialized'] = base64_encode($serialized);
                     $jobData['payload_size'] = strlen($serialized);
                 }
             } catch (\Throwable) {
@@ -180,54 +211,69 @@ class WiretapServiceProvider extends ServiceProvider
             Wiretap::send('job.start', $jobData);
         });
 
-        Queue::after(function (JobProcessed $event) {
-            Wiretap::send('job.end', [
-                'job_uuid' => $event->job->uuid(),
-                'job_class' => $event->job->resolveName(),
-                'status' => 'completed',
-                'queue' => $event->job->getQueue(),
-            ]);
-            // Flush job trace as type=job
-            Wiretap::flushAs('job');
-        });
+        // Each attempt is sent when it ends, however it ends: a job released for another try
+        // is as visible as one that failed for good.
+        Queue::after(fn (JobProcessed $event) => static::endJob($event->job, 'completed'));
+        Queue::failing(fn (JobFailed $event) => static::endJob($event->job, 'failed', $event->exception));
+        Queue::exceptionOccurred(fn (JobExceptionOccurred $event) => static::endJob(
+            $event->job, $event->job->hasFailed() ? 'failed' : 'released', $event->exception
+        ));
+        Event::listen(JobReleasedAfterException::class, fn ($event) => static::endJob($event->job, 'released'));
+        if (class_exists(\Illuminate\Queue\Events\JobTimedOut::class)) {
+            Event::listen(\Illuminate\Queue\Events\JobTimedOut::class, fn ($event) => static::endJob($event->job, 'timed_out'));
+        }
+    }
 
-        Queue::failing(function (JobFailed $event) {
-            Wiretap::send('job.end', [
-                'job_uuid' => $event->job->uuid(),
-                'job_class' => $event->job->resolveName(),
-                'status' => 'failed',
-                'queue' => $event->job->getQueue(),
-                'error' => $event->exception->getMessage(),
-            ]);
-            Wiretap::flushAs('job');
-        });
+    /**
+     * Sends the frame of a job attempt, with the exception that ended it.
+     */
+    protected static function endJob(Job $job, string $status, ?\Throwable $exception = null): void
+    {
+        $frame = Wiretap::find('job', (string) $job->uuid());
+        if ($frame === null) {
+            return;
+        }
 
-        Event::listen(JobQueued::class, function (JobQueued $event) {
-            if (Wiretap::$rid === '') {
-                return;
-            }
-            $job = $event->job;
+        if ($exception !== null) {
+            static::recordException($exception);
+        }
 
-            // Laravel 11+: $event->payload()['uuid'], older: $job->uuid
-            $uuid = '';
-            if (method_exists($event, 'payload')) {
-                $payload = $event->payload();
-                $uuid = $payload['uuid'] ?? '';
-            }
-            if ($uuid === '' && is_object($job)) {
-                $uuid = $job->uuid ?? ($job->uniqueId ?? '');
-            }
-            if ($uuid === '' && property_exists($event, 'connectionName')) {
-                // Fallback: try to get from the job's serialized data
-                $uuid = data_get($job, 'uuid', '');
-            }
+        $data = [
+            'job_uuid' => $job->uuid(),
+            'job_class' => $job->resolveName(),
+            'status' => $status,
+            'queue' => $job->getQueue(),
+            'attempt' => $job->attempts(),
+        ];
+        if ($exception !== null) {
+            $data['error'] = $exception->getMessage();
+        }
+        Wiretap::send('job.end', $data);
+        Wiretap::finish($frame);
+    }
 
+    /**
+     * Records the job being queued and gives its payload the trace context of that span.
+     */
+    public static function tracePayload(?string $connection, ?string $queue, array $payload): array
+    {
+        $context = Wiretap::childContext();
+        if ($context === null) {
+            return [];
+        }
+
+        $class = $payload['displayName'] ?? '';
+        if (! Wiretap::shouldIgnore('jobs', (string) $class)) {
             Wiretap::send('job.queued', [
-                'job_uuid' => $uuid,
-                'job_class' => is_object($job) ? get_class($job) : (string) $job,
-                'queue' => is_object($job) ? ($job->queue ?? 'default') : 'default',
+                'span_id' => $context->spanId,
+                'job_uuid' => $payload['uuid'] ?? '',
+                'job_class' => $class,
+                'queue' => $queue ?? 'default',
+                'connection' => $connection,
             ]);
-        });
+        }
+
+        return ['trace' => ['traceparent' => $context->header(), 'tracestate' => '']];
     }
 
     protected function registerCacheListeners(): void
@@ -237,25 +283,25 @@ class WiretapServiceProvider extends ServiceProvider
         }
 
         Event::listen(CacheHit::class, function (CacheHit $event) {
-            if (Wiretap::$rid === '') return;
+            if (! Wiretap::active()) return;
             if (Wiretap::shouldIgnore('cache', $event->key)) return;
             Wiretap::send('cache', ['key' => $event->key, 'hit' => true]);
         });
 
         Event::listen(CacheMissed::class, function (CacheMissed $event) {
-            if (Wiretap::$rid === '') return;
+            if (! Wiretap::active()) return;
             if (Wiretap::shouldIgnore('cache', $event->key)) return;
             Wiretap::send('cache', ['key' => $event->key, 'hit' => false]);
         });
 
         Event::listen(KeyWritten::class, function (KeyWritten $event) {
-            if (Wiretap::$rid === '') return;
+            if (! Wiretap::active()) return;
             if (Wiretap::shouldIgnore('cache', $event->key)) return;
             Wiretap::send('cache.write', ['key' => $event->key, 'ttl' => $event->seconds]);
         });
 
         Event::listen(KeyForgotten::class, function (KeyForgotten $event) {
-            if (Wiretap::$rid === '') return;
+            if (! Wiretap::active()) return;
             if (Wiretap::shouldIgnore('cache', $event->key)) return;
             Wiretap::send('cache.forget', ['key' => $event->key]);
         });
@@ -268,7 +314,7 @@ class WiretapServiceProvider extends ServiceProvider
         }
 
         Event::listen(MessageSending::class, function (MessageSending $event) {
-            if (Wiretap::$rid === '') return;
+            if (! Wiretap::active()) return;
             $msg = $event->message;
             Wiretap::send('mail.sending', [
                 'to' => array_map(fn ($a) => $a->getAddress(), $msg->getTo()),
@@ -277,7 +323,7 @@ class WiretapServiceProvider extends ServiceProvider
         });
 
         Event::listen(MessageSent::class, function (MessageSent $event) {
-            if (Wiretap::$rid === '') return;
+            if (! Wiretap::active()) return;
             $msg = $event->message;
 
             $mailable = $event->data['__laravel_notification'] ?? null;
@@ -338,7 +384,7 @@ class WiretapServiceProvider extends ServiceProvider
         }
 
         Event::listen(NotificationSending::class, function (NotificationSending $event) {
-            if (Wiretap::$rid === '') return;
+            if (! Wiretap::active()) return;
             if (Wiretap::shouldIgnore('notifications', get_class($event->notification))) return;
             Wiretap::send('notification.sending', [
                 'channel' => $event->channel,
@@ -348,7 +394,7 @@ class WiretapServiceProvider extends ServiceProvider
         });
 
         Event::listen(NotificationSent::class, function (NotificationSent $event) {
-            if (Wiretap::$rid === '') return;
+            if (! Wiretap::active()) return;
             if (Wiretap::shouldIgnore('notifications', get_class($event->notification))) return;
 
             $data = [
@@ -377,89 +423,133 @@ class WiretapServiceProvider extends ServiceProvider
             return;
         }
 
-        $maxResponseSize = 512 * 1024; // 512KB
-        $binaryTypes = ['image/', 'video/', 'audio/', 'application/pdf', 'application/zip', 'application/gzip', 'application/octet-stream'];
-
         try {
-            Http::globalRequestMiddleware(function ($request) {
-                if (Wiretap::$rid !== '') {
-                    $url = (string) $request->getUri();
-                    if (Wiretap::shouldIgnore('http_client', $url)) {
-                        return $request;
-                    }
-
-                    $data = [
-                        'method' => $request->getMethod(),
-                        'url' => $url,
-                    ];
-
-                    // Capture request headers
-                    $headers = [];
-                    foreach ($request->getHeaders() as $name => $values) {
-                        $headers[$name] = implode(', ', $values);
-                    }
-                    unset($headers['Authorization'], $headers['authorization']);
-                    $data['headers'] = $headers;
-
-                    // Capture request body
-                    $body = (string) $request->getBody();
-                    if ($body !== '') {
-                        $data['body'] = mb_substr($body, 0, 512 * 1024);
-                    }
-
-                    Wiretap::send('http.out.start', $data);
-                }
-                return $request;
-            });
-
-            Http::globalResponseMiddleware(function ($response) use ($maxResponseSize, $binaryTypes) {
-                if (Wiretap::$rid !== '') {
-                    $data = [
-                        'status' => $response->getStatusCode(),
-                    ];
-
-                    // Capture response headers
-                    $responseHeaders = [];
-                    foreach ($response->getHeaders() as $name => $values) {
-                        $responseHeaders[$name] = implode(', ', $values);
-                    }
-                    $data['response_headers'] = $responseHeaders;
-
-                    // Capture response body — skip binary content
-                    $responseBodyFilter = config('wiretap.http_client.response_body', 'all');
-                    if ($responseBodyFilter !== 'none') {
-                        $contentType = $responseHeaders['Content-Type'] ?? $responseHeaders['content-type'] ?? '';
-                        $isBinary = false;
-                        foreach ($binaryTypes as $type) {
-                            if (str_contains(strtolower($contentType), $type)) {
-                                $isBinary = true;
-                                break;
-                            }
-                        }
-
-                        if (! $isBinary) {
-                            $body = (string) $response->getBody();
-                            $size = strlen($body);
-                            if ($size <= $maxResponseSize) {
-                                $data['response_body'] = $body;
-                            } else {
-                                $data['response_body'] = mb_substr($body, 0, $maxResponseSize);
-                                $data['response_truncated'] = true;
-                            }
-                            $data['response_size'] = $size;
-                        } else {
-                            $data['response_body_skipped'] = 'binary content: ' . $contentType;
-                            $data['response_size'] = (int) ($responseHeaders['Content-Length'] ?? 0);
-                        }
-                    }
-
-                    Wiretap::send('http.out.end', $data);
-                }
-                return $response;
-            });
+            Http::globalMiddleware(fn (callable $handler) => static::outgoing($handler));
         } catch (\Throwable) {
             // Http client macros may not be available
         }
+    }
+
+    /**
+     * A Guzzle middleware: gives each outgoing call a `traceparent` header and records the call
+     * with its answer as one span.
+     */
+    public static function outgoing(callable $handler): callable
+    {
+        return function (RequestInterface $request, array $options) use ($handler) {
+            $context = Wiretap::childContext();
+            if ($context === null) {
+                return $handler($request, $options);
+            }
+
+            $request = $request->withHeader('traceparent', $context->header());
+            $url = (string) $request->getUri();
+            if (Wiretap::shouldIgnore('http_client', $url)) {
+                return $handler($request, $options);
+            }
+
+            Wiretap::send('http.out.start', static::outgoingRequest($request, $context->spanId));
+
+            return $handler($request, $options)->then(
+                function (ResponseInterface $response) use ($context) {
+                    Wiretap::send('http.out.end', static::outgoingResponse($response, $context->spanId));
+
+                    return $response;
+                },
+                function ($reason) use ($context) {
+                    Wiretap::send('http.out.end', [
+                        'span_id' => $context->spanId,
+                        'error' => $reason instanceof \Throwable ? $reason->getMessage() : 'request failed',
+                    ]);
+
+                    return Create::rejectionFor($reason);
+                },
+            );
+        };
+    }
+
+    protected static function outgoingRequest(RequestInterface $request, string $spanId): array
+    {
+        $headers = [];
+        foreach ($request->getHeaders() as $name => $values) {
+            $headers[$name] = implode(', ', $values);
+        }
+
+        $data = [
+            'span_id' => $spanId,
+            'method' => $request->getMethod(),
+            'url' => Wiretap::redactor()->url((string) $request->getUri()),
+            'headers' => $headers,
+        ];
+
+        $body = static::readBody($request->getBody());
+        if ($body !== null && $body !== '') {
+            $data['body'] = Wiretap::redactor()->body($body, $request->getHeaderLine('Content-Type'));
+        }
+
+        return $data;
+    }
+
+    protected static function outgoingResponse(ResponseInterface $response, string $spanId): array
+    {
+        $headers = [];
+        foreach ($response->getHeaders() as $name => $values) {
+            $headers[$name] = implode(', ', $values);
+        }
+
+        $data = [
+            'span_id' => $spanId,
+            'status' => $response->getStatusCode(),
+            'response_headers' => $headers,
+        ];
+
+        if (config('wiretap.http_client.response_body', 'all') === 'none') {
+            return $data;
+        }
+
+        $contentType = strtolower($response->getHeaderLine('Content-Type'));
+        foreach (['image/', 'video/', 'audio/', 'application/pdf', 'application/zip', 'application/gzip', 'application/octet-stream'] as $binary) {
+            if (str_contains($contentType, $binary)) {
+                $data['response_body_skipped'] = 'binary content: ' . $contentType;
+                $data['response_size'] = (int) $response->getHeaderLine('Content-Length');
+
+                return $data;
+            }
+        }
+
+        $stream = $response->getBody();
+        $body = static::readBody($stream);
+        if ($body === null) {
+            $data['response_body_skipped'] = 'stream';
+        } else {
+            $data['response_body'] = Wiretap::redactor()->body($body, $contentType);
+            $data['response_size'] = $stream->getSize() ?? strlen($body);
+            if ($data['response_size'] > strlen($body)) {
+                $data['response_truncated'] = true;
+            }
+        }
+
+        return $data;
+    }
+
+    /**
+     * Up to 512 KB of a body that can be read again; null for a stream the app still has to read.
+     */
+    protected static function readBody(StreamInterface $stream): ?string
+    {
+        if (! $stream->isSeekable()) {
+            return null;
+        }
+
+        $position = $stream->tell();
+        try {
+            $stream->rewind();
+            $body = $stream->read(512 * 1024);
+        } finally {
+            $stream->seek($position);
+        }
+
+        return $body;
     }
 
     protected function registerTransactionListeners(): void
@@ -469,17 +559,17 @@ class WiretapServiceProvider extends ServiceProvider
         }
 
         Event::listen(TransactionBeginning::class, function (TransactionBeginning $event) {
-            if (Wiretap::$rid === '') return;
+            if (! Wiretap::active()) return;
             Wiretap::send('transaction', ['action' => 'begin', 'connection' => $event->connectionName]);
         });
 
         Event::listen(TransactionCommitted::class, function (TransactionCommitted $event) {
-            if (Wiretap::$rid === '') return;
+            if (! Wiretap::active()) return;
             Wiretap::send('transaction', ['action' => 'commit', 'connection' => $event->connectionName]);
         });
 
         Event::listen(TransactionRolledBack::class, function (TransactionRolledBack $event) {
-            if (Wiretap::$rid === '') return;
+            if (! Wiretap::active()) return;
             Wiretap::send('transaction', ['action' => 'rollback', 'connection' => $event->connectionName]);
         });
     }
@@ -491,7 +581,7 @@ class WiretapServiceProvider extends ServiceProvider
         }
 
         Event::listen(\Illuminate\Auth\Events\Login::class, function ($event) {
-            if (Wiretap::$rid === '') return;
+            if (! Wiretap::active()) return;
             Wiretap::send('auth.login', [
                 'user_id' => $event->user->getAuthIdentifier(),
                 'guard' => $event->guard ?? 'web',
@@ -499,7 +589,7 @@ class WiretapServiceProvider extends ServiceProvider
         });
 
         Event::listen(\Illuminate\Auth\Events\Logout::class, function ($event) {
-            if (Wiretap::$rid === '') return;
+            if (! Wiretap::active()) return;
             Wiretap::send('auth.logout', [
                 'user_id' => $event->user?->getAuthIdentifier(),
                 'guard' => $event->guard ?? 'web',
@@ -507,7 +597,7 @@ class WiretapServiceProvider extends ServiceProvider
         });
 
         Event::listen(\Illuminate\Auth\Events\Failed::class, function ($event) {
-            if (Wiretap::$rid === '') return;
+            if (! Wiretap::active()) return;
             Wiretap::send('auth.failed', [
                 'guard' => $event->guard ?? 'web',
                 'credentials' => array_keys($event->credentials ?? []),
@@ -525,7 +615,9 @@ class WiretapServiceProvider extends ServiceProvider
             if (Wiretap::shouldIgnore('commands', $event->command ?? '')) {
                 return;
             }
-            Wiretap::start();
+            // A command started by another traced process continues its trace, as Laravel Rust does.
+            $parent = Wiretap::active() ? null : TraceContext::parse(getenv('TRACEPARENT') ?: null);
+            Wiretap::start('command', $parent, (string) $event->command);
             Wiretap::send('command.start', [
                 'command' => $event->command,
                 'input' => (string) $event->input,
@@ -533,12 +625,15 @@ class WiretapServiceProvider extends ServiceProvider
         });
 
         Event::listen(\Illuminate\Console\Events\CommandFinished::class, function ($event) {
-            if (Wiretap::$rid === '') return;
+            $frame = Wiretap::find('command', (string) $event->command);
+            if ($frame === null) {
+                return;
+            }
             Wiretap::send('command.end', [
                 'command' => $event->command,
                 'exit_code' => $event->exitCode,
             ]);
-            Wiretap::flushAs('command');
+            Wiretap::finish($frame);
         });
     }
 
@@ -551,7 +646,7 @@ class WiretapServiceProvider extends ServiceProvider
         Event::listen(\Illuminate\Console\Events\ScheduledTaskStarting::class, function ($event) {
             $command = $event->task->command ?? $event->task->description;
             if (Wiretap::shouldIgnore('schedule', $command)) return;
-            Wiretap::start();
+            Wiretap::start('schedule', null, (string) spl_object_id($event->task));
             Wiretap::send('schedule.start', [
                 'expression' => $event->task->expression,
                 'command' => $command,
@@ -559,22 +654,24 @@ class WiretapServiceProvider extends ServiceProvider
         });
 
         Event::listen(\Illuminate\Console\Events\ScheduledTaskFinished::class, function ($event) {
-            if (Wiretap::$rid === '') return;
+            $frame = Wiretap::find('schedule', (string) spl_object_id($event->task));
+            if ($frame === null) return;
             Wiretap::send('schedule.end', [
                 'expression' => $event->task->expression,
                 'command' => $event->task->command ?? $event->task->description,
             ]);
-            Wiretap::flushAs('schedule');
+            Wiretap::finish($frame);
         });
 
         if (class_exists(\Illuminate\Console\Events\ScheduledTaskFailed::class)) {
             Event::listen(\Illuminate\Console\Events\ScheduledTaskFailed::class, function ($event) {
-                if (Wiretap::$rid === '') return;
+                $frame = Wiretap::find('schedule', (string) spl_object_id($event->task));
+                if ($frame === null) return;
                 Wiretap::send('schedule.failed', [
                     'expression' => $event->task->expression,
                     'error' => $event->exception->getMessage(),
                 ]);
-                Wiretap::flushAs('schedule');
+                Wiretap::finish($frame);
             });
         }
     }
@@ -590,7 +687,7 @@ class WiretapServiceProvider extends ServiceProvider
         }
 
         Event::listen(\Illuminate\Auth\Events\GateEvaluated::class, function ($event) {
-            if (Wiretap::$rid === '') return;
+            if (! Wiretap::active()) return;
             if (Wiretap::shouldIgnore('gate', $event->ability)) return;
             Wiretap::send('gate', [
                 'ability' => $event->ability,
@@ -611,7 +708,7 @@ class WiretapServiceProvider extends ServiceProvider
         }
 
         $originalHandler = \Symfony\Component\VarDumper\VarDumper::setHandler(function ($var) use (&$originalHandler) {
-            if (Wiretap::$rid !== '') {
+            if (Wiretap::active()) {
                 $trace = debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 5);
                 $caller = $trace[1] ?? $trace[0];
                 Wiretap::send('dump', [
@@ -636,7 +733,7 @@ class WiretapServiceProvider extends ServiceProvider
         // Hook into exception rendering to catch ValidationException
         $this->app->make(\Illuminate\Contracts\Debug\ExceptionHandler::class)
             ->renderable(function (\Illuminate\Validation\ValidationException $e) {
-                if (Wiretap::$rid !== '') {
+                if (Wiretap::active()) {
                     Wiretap::send('validation', [
                         'errors' => $e->errors(),
                         'rules' => [],
@@ -653,7 +750,7 @@ class WiretapServiceProvider extends ServiceProvider
         }
 
         Event::listen('*', function (string $eventName, array $data) {
-            if (Wiretap::$rid === '') return;
+            if (! Wiretap::active()) return;
 
             $event = $data[0] ?? null;
             if (! is_object($event)) return;
@@ -692,7 +789,7 @@ class WiretapServiceProvider extends ServiceProvider
         }
 
         Event::listen(\Illuminate\Log\Events\MessageLogged::class, function ($event) {
-            if (Wiretap::$rid === '') return;
+            if (! Wiretap::active()) return;
 
             // Don't capture our own warnings
             if (str_starts_with($event->message, '[Wiretap]')) return;
@@ -722,7 +819,7 @@ class WiretapServiceProvider extends ServiceProvider
         $events = ['eloquent.created: *', 'eloquent.updated: *', 'eloquent.deleted: *'];
         foreach ($events as $pattern) {
             Event::listen($pattern, function (string $eventName, array $data) {
-                if (Wiretap::$rid === '') return;
+                if (! Wiretap::active()) return;
 
                 $model = $data[0] ?? null;
                 if (! is_object($model)) return;
@@ -750,7 +847,7 @@ class WiretapServiceProvider extends ServiceProvider
         }
 
         $this->app['view']->composer('*', function ($view) {
-            if (Wiretap::$rid === '') return;
+            if (! Wiretap::active()) return;
 
             $name = $view->getName();
 
@@ -771,10 +868,11 @@ class WiretapServiceProvider extends ServiceProvider
                     // Convert non-scalar values to strings for safe transport
                     $safe = [];
                     foreach ($viewData as $key => $value) {
-                        if (is_scalar($value) || is_null($value)) {
+                        if (is_scalar($value) || is_null($value) || is_array($value)) {
                             $safe[$key] = $value;
-                        } elseif (is_array($value)) {
-                            $safe[$key] = $value;
+                        } elseif ($value instanceof \Illuminate\Contracts\Support\Arrayable) {
+                            // A model as it serializes, so its hidden attributes stay hidden.
+                            $safe[$key] = $value->toArray();
                         } else {
                             $safe[$key] = print_r($value, true);
                         }
@@ -789,15 +887,11 @@ class WiretapServiceProvider extends ServiceProvider
 
     protected function registerReplayRoutes(): void
     {
-        if (! config('wiretap.replay.enabled', false)) {
+        if (! ReplayController::allowed()) {
             return;
         }
 
-        Route::prefix('_wiretap')->group(function () {
-            Route::post('retry-job', [ReplayController::class, 'retryJob']);
-            Route::post('dispatch-job', [ReplayController::class, 'dispatchJob']);
-            Route::post('replay-broadcast', [ReplayController::class, 'replayBroadcast']);
-            Route::post('replay-command', [ReplayController::class, 'replayCommand']);
-        });
+        Route::post('_wiretap/retry-job', [ReplayController::class, 'retryJob'])
+            ->middleware(\Illuminate\Routing\Middleware\ThrottleRequests::class . ':30,1');
     }
 }

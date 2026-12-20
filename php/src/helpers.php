@@ -10,7 +10,7 @@ if (! function_exists('wiretap')) {
      */
     function wiretap(mixed $value, ?string $label = null): mixed
     {
-        if (\Axvi\Wiretap\Wiretap::$rid !== '') {
+        if (\Axvi\Wiretap\Wiretap::active()) {
             $trace = debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 2);
             $caller = $trace[0];
 

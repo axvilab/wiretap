@@ -7,6 +7,16 @@ return [
 
     'ingest_key' => env('WIRETAP_INGEST_KEY', ''),
 
+    // At most this many events per request, job or command; past it they are only counted, so a
+    // long command doesn't keep everything in memory. Its end, exceptions and jobs are always kept.
+    'max_events' => env('WIRETAP_MAX_EVENTS', 2000),
+
+    // Longer text (SQL, bodies, values) is cut to this many bytes, with a marker saying how much.
+    'max_string_bytes' => env('WIRETAP_MAX_STRING_BYTES', 65536),
+
+    // What is sent: 2 is traces and spans with W3C trace ids; 1 is the format of older servers.
+    'format' => (int) env('WIRETAP_FORMAT', 2),
+
     // Max payload size in bytes before gzip (default 50MB). Oversized payloads are dropped.
     'max_payload_bytes' => env('WIRETAP_MAX_PAYLOAD_BYTES', 50 * 1024 * 1024),
 
@@ -18,21 +28,36 @@ return [
         'redis' => [
             'connection' => env('WIRETAP_REDIS_CONNECTION', 'default'),
             'queue' => env('WIRETAP_REDIS_QUEUE', 'wiretap:events'),
+            // The most payloads the list holds; past that the oldest are dropped.
+            'max_length' => env('WIRETAP_REDIS_MAX_LENGTH', 10000),
         ],
     ],
 
+    // Lets the server retry a failed job (queue:retry by id). On in the local environment unless
+    // set to false; anywhere else only when set to true.
     'replay' => [
-        'enabled' => env('WIRETAP_REPLAY_ENABLED', false),
+        'enabled' => env('WIRETAP_REPLAY_ENABLED'),
         'secret' => env('WIRETAP_REPLAY_SECRET', ''),
     ],
 
-    // Global field masking — applied everywhere data is captured
+    // Secret keys: their values become *** before anything leaves the app, at any depth, in
+    // headers, bodies, query values, outgoing calls, log context, view data, job and notification
+    // data and broadcasts. `*` stands for anything; case and `-`/`_` don't matter.
     'mask_fields' => [
-        'password',
-        'password_confirmation',
-        'token',
-        'secret',
-        'credit_card',
+        '*password*',
+        '*token*',
+        '*secret*',
+        '*api_key*',
+        '*apikey*',
+        'authorization',
+        'proxy-authorization',
+        'cookie',
+        'set-cookie',
+        'php-auth-pw',
+        '*credit_card*',
+        '*card_number*',
+        'cvv',
+        'cvc',
     ],
 
     // --- Per-type configuration ---

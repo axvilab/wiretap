@@ -28,7 +28,7 @@ env:
   CARGO_PROFILE_DEV_DEBUG: "0"
   CARGO_PROFILE_TEST_DEBUG: "0"
   RUST_TOOLCHAIN: "1.99"
-  # The PHP test app and the package it installs, for the format v1 end-to-end check
+  # The PHP test app and the package it installs, for the format v2 end-to-end check
   PHP_APP: test-apps/php
   PHP_PACKAGE: php
   # The Laravel Rust test app, for the OpenTelemetry end-to-end check
@@ -161,6 +161,11 @@ jobs:
           curl -fsS http://127.0.0.1:8000/api/posts-n-plus-one
           curl -fsS -X POST http://127.0.0.1:8000/api/orders
           curl -sS -o /dev/null -w "%{http_code}\n" -H "Accept: application/json" http://127.0.0.1:8000/api/error
+          curl -sS -o /dev/null -w "%{http_code}\n" http://127.0.0.1:8000/api/teapot
+          curl -fsS http://127.0.0.1:8000/api/sync-job
+          curl -fsS -X POST http://127.0.0.1:8000/api/secrets \
+            -H "Authorization: Bearer e2e-bearer-token" -H "Cookie: laravel_session=e2e-cookie" -H "X-Api-Key: e2e-api-key" \
+            -d "email=a@example.com&password=e2e-body-password&api_token=e2e-body-token"
           php artisan queue:work --stop-when-empty --tries=1
       - name: Check what Wiretap stored
         run: bash server/tests/e2e/php.sh

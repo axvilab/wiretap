@@ -78,7 +78,7 @@ class ValidationListenerTest extends TestCase
             // renderable handler checks rid — should not buffer
         }
 
-        $validationEvents = array_filter(Wiretap::$buffer, fn ($e) => $e['type'] === 'validation');
+        $validationEvents = array_filter(Wiretap::events(), fn ($e) => $e['type'] === 'validation');
         $this->assertEmpty($validationEvents);
     }
 }

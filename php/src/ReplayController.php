@@ -7,140 +7,59 @@ use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Artisan;
 
+/**
+ * Retries a failed job for the Wiretap server, through Laravel's own queue:retry. It takes only
+ * the id of the failed job: the payload comes from the app's failed jobs, never from the caller.
+ */
 class ReplayController extends Controller
 {
-    public function __construct()
-    {
-        // Verify replay secret
-        $this->middleware(function (Request $request, $next) {
-            $secret = config('wiretap.replay.secret', '');
-            if ($secret === '') {
-                return response()->json(['error' => 'replay secret not configured'], 403);
-            }
-            if ($request->header('X-Wiretap-Secret') !== $secret) {
-                return response()->json(['error' => 'invalid secret'], 403);
-            }
-            return $next($request);
-        });
-    }
-
     public function retryJob(Request $request): JsonResponse
     {
-        $uuid = $request->input('uuid');
-        if (! $uuid) {
-            return response()->json(['error' => 'uuid is required'], 400);
+        if (! static::allowed()) {
+            return response()->json(['error' => 'replay is off'], 403);
+        }
+
+        $secret = (string) config('wiretap.replay.secret', '');
+        if ($secret === '') {
+            return response()->json(['error' => 'replay secret not configured'], 403);
+        }
+        if (! hash_equals($secret, (string) $request->header('X-Wiretap-Secret', ''))) {
+            return response()->json(['error' => 'invalid secret'], 403);
+        }
+
+        $id = $request->input('id', $request->input('uuid'));
+        if (! is_string($id) && ! is_int($id)) {
+            return response()->json(['error' => 'id is required'], 400);
+        }
+        $id = (string) $id;
+        // One failed job: its numeric id or its uuid, never `all` or options.
+        if (! preg_match('/^(\d{1,20}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$/', $id)) {
+            return response()->json(['error' => 'id is not the id or uuid of a failed job'], 400);
         }
 
         try {
-            $exitCode = Artisan::call('queue:retry', ['id' => [$uuid]]);
+            $exitCode = Artisan::call('queue:retry', ['id' => [$id]]);
 
             return response()->json([
                 'success' => $exitCode === 0,
                 'output' => trim(Artisan::output()),
             ]);
         } catch (\Throwable $e) {
-            return response()->json([
-                'success' => false,
-                'error' => $e->getMessage(),
-            ], 500);
+            return response()->json(['success' => false, 'error' => $e->getMessage()], 500);
         }
     }
 
-    public function dispatchJob(Request $request): JsonResponse
+    /**
+     * Retrying is allowed in the local environment, or anywhere WIRETAP_REPLAY_ENABLED=true says
+     * so; WIRETAP_REPLAY_ENABLED=false turns it off everywhere.
+     */
+    public static function allowed(): bool
     {
-        $serialized = $request->input('job_serialized');
-        $overrides = $request->input('job_payload', []);
-
-        if (! $serialized) {
-            return response()->json(['error' => 'job_serialized is required'], 400);
+        $enabled = config('wiretap.replay.enabled');
+        if (is_bool($enabled)) {
+            return $enabled;
         }
 
-        try {
-            $job = unserialize(base64_decode($serialized));
-
-            // Apply user overrides to public properties
-            foreach ($overrides as $key => $value) {
-                if (property_exists($job, $key)) {
-                    $reflection = new \ReflectionProperty($job, $key);
-                    if ($reflection->isPublic()) {
-                        $job->{$key} = $value;
-                    }
-                }
-            }
-
-            dispatch($job);
-
-            return response()->json([
-                'success' => true,
-                'job_class' => get_class($job),
-            ]);
-        } catch (\Throwable $e) {
-            return response()->json([
-                'success' => false,
-                'error' => $e->getMessage(),
-            ], 500);
-        }
-    }
-
-    public function replayBroadcast(Request $request): JsonResponse
-    {
-        $channels = $request->input('channels', []);
-        $eventName = $request->input('event');
-        $payload = $request->input('payload', []);
-
-        if (! $eventName || empty($channels)) {
-            return response()->json(['error' => 'event and channels are required'], 400);
-        }
-
-        try {
-            $channelNames = array_map(fn ($ch) => $ch['name'] ?? $ch, $channels);
-            broadcast(new ReplayBroadcastEvent($eventName, $channelNames, $payload));
-
-            return response()->json(['success' => true, 'channels' => $channelNames]);
-        } catch (\Throwable $e) {
-            $error = $e->getMessage();
-            if (str_contains($error, 'not defined')) {
-                $error .= '. Check your broadcasting.php config — the broadcast driver connection must be defined.';
-            }
-            return response()->json([
-                'success' => false,
-                'error' => $error,
-            ], 500);
-        }
-    }
-
-    public function replayCommand(Request $request): JsonResponse
-    {
-        $command = $request->input('command');
-        if (! $command) {
-            return response()->json(['error' => 'command is required'], 400);
-        }
-
-        // Parse input string into arguments array
-        $arguments = [];
-        $input = $request->input('input', '');
-        if ($input !== '') {
-            // Simple parse: split by spaces, handle --key=value
-            foreach (preg_split('/\s+/', $input) as $part) {
-                if ($part !== '' && $part !== $command) {
-                    $arguments[] = $part;
-                }
-            }
-        }
-
-        try {
-            $exitCode = Artisan::call($command, $arguments);
-
-            return response()->json([
-                'success' => $exitCode === 0,
-                'output' => trim(Artisan::output()),
-                'exit_code' => $exitCode,
-            ]);
-        } catch (\Throwable $e) {
-            return response()->json([
-                'success' => false,
-                'error' => $e->getMessage(),
-            ], 500);
-        }
+        return app()->environment('local');
     }
 }

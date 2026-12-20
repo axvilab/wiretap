@@ -251,44 +251,41 @@ class WiretapTest extends TestCase
 
     // --- send() / start() / reset() ---
 
-    public function test_send_does_nothing_without_rid(): void
+    public function test_send_does_nothing_without_a_frame(): void
     {
-        $this->assertEmpty(Wiretap::$buffer);
         Wiretap::send('log', ['message' => 'test']);
-        $this->assertEmpty(Wiretap::$buffer);
+        $this->assertEmpty(Wiretap::events());
     }
 
-    public function test_send_adds_to_buffer_with_rid(): void
+    public function test_send_adds_to_the_current_frame(): void
     {
         Wiretap::start();
         Wiretap::send('log', ['message' => 'hello']);
 
-        $this->assertCount(1, Wiretap::$buffer);
-        $this->assertEquals('log', Wiretap::$buffer[0]['type']);
-        $this->assertEquals('hello', Wiretap::$buffer[0]['data']['message']);
+        $this->assertCount(1, Wiretap::events());
+        $this->assertEquals('log', Wiretap::events()[0]['type']);
+        $this->assertEquals('hello', Wiretap::events()[0]['data']['message']);
     }
 
-    public function test_start_generates_rid(): void
+    public function test_start_makes_w3c_ids(): void
     {
-        Wiretap::start();
-        $this->assertNotEmpty(Wiretap::$rid);
-        $this->assertStringStartsWith('r_', Wiretap::$rid);
+        $frame = Wiretap::start();
+
+        $this->assertMatchesRegularExpression('/^[0-9a-f]{32}$/', $frame->traceId);
+        $this->assertMatchesRegularExpression('/^[0-9a-f]{16}$/', $frame->spanId);
+        $this->assertNull($frame->parentSpanId);
     }
 
     public function test_reset_clears_state(): void
     {
         Wiretap::start();
         Wiretap::send('query', ['sql' => 'SELECT 1']);
-
-        $this->assertNotEmpty(Wiretap::$rid);
-        $this->assertNotEmpty(Wiretap::$buffer);
+        $this->assertTrue(Wiretap::active());
 
         Wiretap::reset();
 
-        $this->assertEmpty(Wiretap::$rid);
-        $this->assertEmpty(Wiretap::$buffer);
-        $this->assertEquals(0, Wiretap::$startTime);
-        $this->assertEquals(0, Wiretap::$startMemory);
+        $this->assertFalse(Wiretap::active());
+        $this->assertEmpty(Wiretap::events());
     }
 
     public function test_send_records_timestamp(): void
@@ -296,9 +293,8 @@ class WiretapTest extends TestCase
         Wiretap::start();
         Wiretap::send('query', ['sql' => 'SELECT 1']);
 
-        $this->assertArrayHasKey('ts', Wiretap::$buffer[0]);
-        $this->assertIsFloat(Wiretap::$buffer[0]['ts']);
-        $this->assertGreaterThanOrEqual(0, Wiretap::$buffer[0]['ts']);
+        $this->assertIsFloat(Wiretap::events()[0]['ts']);
+        $this->assertGreaterThanOrEqual(0, Wiretap::events()[0]['ts']);
     }
 
     public function test_multiple_sends_accumulate(): void
@@ -308,7 +304,7 @@ class WiretapTest extends TestCase
         Wiretap::send('query', ['sql' => 'SELECT 2']);
         Wiretap::send('log', ['message' => 'hello']);
 
-        $this->assertCount(3, Wiretap::$buffer);
+        $this->assertCount(3, Wiretap::events());
     }
 
     // --- wiretap prefix detection ---

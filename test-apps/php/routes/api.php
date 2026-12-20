@@ -178,3 +178,31 @@ Route::get('/kitchen-sink', function () {
 
 // === Health (Spatie) ===
 Route::get('/health', \Spatie\Health\Http\Controllers\HealthCheckJsonResultsController::class);
+
+// === Status from the response object ===
+Route::get('/teapot', function () {
+    return response()->json(['short' => 'and stout'], 418);
+});
+
+// === Secrets that must not leave the app ===
+Route::post('/secrets', function (\Illuminate\Http\Request $request) {
+    $user = \App\Models\User::create([
+        'name' => 'Secret Keeper',
+        'email' => 'keeper' . rand(1000, 9999) . '@example.com',
+        'password' => 'e2e-password-hash',
+    ]);
+    DB::update('update users set remember_token = ? where id = ?', ['e2e-remember-token', $user->id]);
+    Log::info('Signed in', ['user_id' => $user->id, 'api_token' => 'e2e-log-token']);
+    $user->delete();
+
+    return response()->json(['ok' => true, 'fields' => array_keys($request->all())]);
+});
+
+// === A sync job inside a request ===
+Route::get('/sync-job', function () {
+    DB::select("SELECT 'before the job' as at");
+    \App\Jobs\UpdateInventory::dispatchSync(42);
+    DB::select("SELECT 'after the job' as at");
+
+    return response()->json(['sync' => true]);
+});
