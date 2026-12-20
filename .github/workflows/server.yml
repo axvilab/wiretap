@@ -33,8 +33,6 @@ env:
   PHP_PACKAGE: php
   # The Laravel Rust test app, for the OpenTelemetry end-to-end check
   RUST_APP: test-apps/rust
-  WIRETAP_PASSWORD: ci-password
-  WIRETAP_INGEST_KEY: ci-ingest-key
 
 jobs:
   check:
@@ -98,6 +96,8 @@ jobs:
         ports: ["3306:3306"]
         options: --health-cmd "mysqladmin ping -psecret" --health-interval 5s --health-retries 20
     env:
+      WIRETAP_PASSWORD: ci-password
+      WIRETAP_INGEST_KEY: ci-ingest-key
       APP_ENV: local
       APP_DEBUG: "true"
       DB_CONNECTION: mysql
@@ -176,6 +176,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
+      WIRETAP_PASSWORD: ci-password
+      WIRETAP_INGEST_KEY: ci-ingest-key
       APP_NAME: shop
       APP_ENV: local
       DB_CONNECTION: sqlite

@@ -21,6 +21,9 @@ pub fn configure() -> ApplicationBuilder {
             ("CACHE_STORE", "memory"),
             ("QUEUE_CONNECTION", "sync"),
             ("SESSION_DRIVER", "memory"),
+            // A password or key from the shell would lock the tests out
+            ("WIRETAP_PASSWORD", ""),
+            ("WIRETAP_INGEST_KEY", ""),
         ])
         .refresh_database()
         .refresh_duckdb()
