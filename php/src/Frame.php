@@ -13,6 +13,9 @@ final class Frame
     /** The HTTP status of a request or the exit code of a command, once known. */
     public ?int $status = null;
 
+    /** Why it ended before its end event, when the process stopped first (dd(), exit, a fatal error). */
+    public ?string $aborted = null;
+
     /** What its end event names it by: a job's uuid, a command's name. */
     public string $key = '';
 

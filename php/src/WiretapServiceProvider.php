@@ -73,6 +73,8 @@ class WiretapServiceProvider extends ServiceProvider
             return;
         }
 
+        Wiretap::registerShutdown();
+
         /** @var \Illuminate\Foundation\Http\Kernel $kernel */
         $kernel = $this->app->make(Kernel::class);
         // First, so the time and the queries of the other middleware are in the trace.

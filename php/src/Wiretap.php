@@ -126,6 +126,9 @@ class Wiretap
                 'schedule' => static::buildScheduleMeta($frame),
                 default => static::buildGenericMeta($frame),
             };
+            if ($frame->aborted !== null) {
+                $meta['aborted'] = $frame->aborted;
+            }
 
             app(DriverInterface::class)->send(static::encode($frame, $meta));
         } catch (\Throwable) {
@@ -177,6 +180,49 @@ class Wiretap
         }
 
         return $bindings;
+    }
+
+    /**
+     * Sends what is still open when the process stops before the end events: dd(), exit or a
+     * fatal error in a request, job or command.
+     */
+    public static function shutdown(): void
+    {
+        if (static::$stack === []) {
+            return;
+        }
+
+        $error = error_get_last();
+        $fatal = $error !== null && in_array($error['type'], [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR, E_USER_ERROR], true);
+        $reason = $fatal ? "{$error['message']} in {$error['file']}:{$error['line']}" : 'the process ended before it did';
+
+        if ($fatal) {
+            static::send('exception', [
+                'class' => 'FatalError',
+                'message' => $error['message'],
+                'file' => $error['file'],
+                'line' => $error['line'],
+            ]);
+        }
+
+        foreach (static::$stack as $frame) {
+            $frame->aborted = $reason;
+            if ($frame->kind === 'request' && $frame->status === null) {
+                $code = http_response_code();
+                $frame->status = $fatal ? 500 : (is_int($code) ? $code : null);
+            }
+        }
+
+        static::finish(static::$stack[0]);
+    }
+
+    public static function registerShutdown(): void
+    {
+        static $registered = false;
+        if (! $registered) {
+            $registered = true;
+            register_shutdown_function([static::class, 'shutdown']);
+        }
     }
 
     public static function reset(): void
