@@ -79,7 +79,7 @@ services:
       - "8012:8000"
     volumes:
       - ./test-apps/laravel-12:/var/www/html
-      - ./laravel-package:/var/www/packages/wiretap
+      - ./php:/var/www/packages/wiretap
     environment:
       - APP_ENV=local
       - APP_DEBUG=true
@@ -115,7 +115,7 @@ services:
     command: php artisan queue:work redis --tries=3
     volumes:
       - ./test-apps/laravel-12:/var/www/html
-      - ./laravel-package:/var/www/packages/wiretap
+      - ./php:/var/www/packages/wiretap
     environment:
       - APP_ENV=local
       - DB_CONNECTION=mysql
@@ -144,7 +144,7 @@ services:
     command: bash -c "while true; do php artisan schedule:run --no-interaction; sleep 60; done"
     volumes:
       - ./test-apps/laravel-12:/var/www/html
-      - ./laravel-package:/var/www/packages/wiretap
+      - ./php:/var/www/packages/wiretap
     environment:
       - APP_ENV=local
       - DB_CONNECTION=mysql
@@ -176,7 +176,7 @@ services:
       - "8013:8000"
     volumes:
       - ./test-apps/laravel-13:/var/www/html
-      - ./laravel-package:/var/www/packages/wiretap
+      - ./php:/var/www/packages/wiretap
     environment:
       - APP_ENV=local
       - APP_DEBUG=true
@@ -212,7 +212,7 @@ services:
     command: php artisan queue:work redis --tries=3
     volumes:
       - ./test-apps/laravel-13:/var/www/html
-      - ./laravel-package:/var/www/packages/wiretap
+      - ./php:/var/www/packages/wiretap
     environment:
       - APP_ENV=local
       - DB_CONNECTION=mysql
@@ -241,7 +241,7 @@ services:
     command: bash -c "while true; do php artisan schedule:run --no-interaction; sleep 60; done"
     volumes:
       - ./test-apps/laravel-13:/var/www/html
-      - ./laravel-package:/var/www/packages/wiretap
+      - ./php:/var/www/packages/wiretap
     environment:
       - APP_ENV=local
       - DB_CONNECTION=mysql

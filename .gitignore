@@ -8,7 +8,7 @@ go-server/frontend/node_modules/
 go-server/frontend/dist/
 
 # PHP
-laravel-package/vendor/
+php/vendor/
 test-app/vendor/
 test-app/node_modules/
 

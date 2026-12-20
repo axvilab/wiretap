@@ -25,7 +25,7 @@ wiretap/
 │   ├── Dockerfile.dev  # Dev image with air hot-reload
 │   ├── Dockerfile      # Prod multi-stage build
 │   └── .air.toml       # Air config for hot-reload
-├── laravel-package/    # axvi/wiretap-laravel (Composer package)
+├── php/                # axvi/wiretap-laravel (Composer package)
 ├── test-app/           # Laravel test application
 ├── docker-compose.yml  # Full dev environment
 ├── Makefile            # All commands via docker compose
@@ -54,7 +54,7 @@ wiretap/
 - **lucide-vue-next** — icons
 - **Vitest** + **@vue/test-utils** — testing
 
-### PHP Package (laravel-package/)
+### PHP Package (php/)
 - **PHP 8.2+**, **Laravel 12/13**
 - Zero-config via auto-discovery
 - 18 listeners: queries, exceptions, jobs, cache, mail, notifications, http client, transactions, auth, commands, schedule, gate, var dumper, validation, broadcasts, logs, models, views

@@ -68,7 +68,7 @@ jobs:
           php-version: "8.4"
           coverage: none
       - name: Unit tests
-        working-directory: laravel-package
+        working-directory: php
         run: composer update --no-interaction --no-progress && vendor/bin/phpunit
       - name: Laravel ${{ matrix.laravel }} compatibility tests
         working-directory: tests/compatibility

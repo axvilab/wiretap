@@ -29,10 +29,10 @@
     "homepage": "https://github.com/axvilab/wiretap",
     "autoload": {
         "psr-4": {
-            "Axvi\\Wiretap\\": "laravel-package/src/"
+            "Axvi\\Wiretap\\": "php/src/"
         },
         "files": [
-            "laravel-package/src/helpers.php"
+            "php/src/helpers.php"
         ]
     },
     "extra": {

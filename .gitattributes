@@ -9,8 +9,8 @@
 /go-server export-ignore
 /test-apps export-ignore
 /tests export-ignore
-/laravel-package/.gitignore export-ignore
-/laravel-package/composer.json export-ignore
-/laravel-package/composer.lock export-ignore
-/laravel-package/phpunit.xml export-ignore
-/laravel-package/tests export-ignore
+/php/.gitignore export-ignore
+/php/composer.json export-ignore
+/php/composer.lock export-ignore
+/php/phpunit.xml export-ignore
+/php/tests export-ignore
