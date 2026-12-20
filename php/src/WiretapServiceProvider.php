@@ -18,9 +18,12 @@ use Illuminate\Mail\Events\MessageSending;
 use Illuminate\Mail\Events\MessageSent;
 use Illuminate\Notifications\Events\NotificationSending;
 use Illuminate\Notifications\Events\NotificationSent;
+use Illuminate\Contracts\Queue\Job;
+use Illuminate\Queue\Events\JobExceptionOccurred;
 use Illuminate\Queue\Events\JobFailed;
 use Illuminate\Queue\Events\JobProcessed;
 use Illuminate\Queue\Events\JobProcessing;
+use Illuminate\Queue\Events\JobReleasedAfterException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
@@ -125,20 +128,25 @@ class WiretapServiceProvider extends ServiceProvider
 
         $this->app->make(\Illuminate\Contracts\Debug\ExceptionHandler::class)
             ->reportable(function (\Throwable $e) {
-                if (! Wiretap::active()) {
-                    return;
-                }
-                if (Wiretap::shouldIgnore('exceptions', get_class($e))) {
-                    return;
-                }
-                Wiretap::send('exception', [
-                    'class' => get_class($e),
-                    'message' => $e->getMessage(),
-                    'file' => $e->getFile(),
-                    'line' => $e->getLine(),
-                    'trace' => array_slice($e->getTrace(), 0, 10),
-                ]);
+                static::recordException($e);
             });
+    }
+
+    protected static function recordException(\Throwable $e): void
+    {
+        if (! Wiretap::active() || ! config('wiretap.exceptions.enabled', true)) {
+            return;
+        }
+        if (Wiretap::shouldIgnore('exceptions', get_class($e))) {
+            return;
+        }
+        Wiretap::send('exception', [
+            'class' => get_class($e),
+            'message' => $e->getMessage(),
+            'file' => $e->getFile(),
+            'line' => $e->getLine(),
+            'trace' => array_slice($e->getTrace(), 0, 10),
+        ]);
     }
 
     protected function registerJobListeners(): void
@@ -165,6 +173,7 @@ class WiretapServiceProvider extends ServiceProvider
                 'job_uuid' => $event->job->uuid(),
                 'job_class' => $event->job->resolveName(),
                 'queue' => $event->job->getQueue(),
+                'attempt' => $event->job->attempts(),
             ];
 
             // The job's public properties
@@ -188,34 +197,45 @@ class WiretapServiceProvider extends ServiceProvider
             Wiretap::send('job.start', $jobData);
         });
 
-        Queue::after(function (JobProcessed $event) {
-            $frame = Wiretap::find('job', (string) $event->job->uuid());
-            if ($frame === null) {
-                return;
-            }
-            Wiretap::send('job.end', [
-                'job_uuid' => $event->job->uuid(),
-                'job_class' => $event->job->resolveName(),
-                'status' => 'completed',
-                'queue' => $event->job->getQueue(),
-            ]);
-            Wiretap::finish($frame);
-        });
+        // Each attempt is sent when it ends, however it ends: a job released for another try
+        // is as visible as one that failed for good.
+        Queue::after(fn (JobProcessed $event) => static::endJob($event->job, 'completed'));
+        Queue::failing(fn (JobFailed $event) => static::endJob($event->job, 'failed', $event->exception));
+        Queue::exceptionOccurred(fn (JobExceptionOccurred $event) => static::endJob(
+            $event->job, $event->job->hasFailed() ? 'failed' : 'released', $event->exception
+        ));
+        Event::listen(JobReleasedAfterException::class, fn ($event) => static::endJob($event->job, 'released'));
+        if (class_exists(\Illuminate\Queue\Events\JobTimedOut::class)) {
+            Event::listen(\Illuminate\Queue\Events\JobTimedOut::class, fn ($event) => static::endJob($event->job, 'timed_out'));
+        }
+    }
 
-        Queue::failing(function (JobFailed $event) {
-            $frame = Wiretap::find('job', (string) $event->job->uuid());
-            if ($frame === null) {
-                return;
-            }
-            Wiretap::send('job.end', [
-                'job_uuid' => $event->job->uuid(),
-                'job_class' => $event->job->resolveName(),
-                'status' => 'failed',
-                'queue' => $event->job->getQueue(),
-                'error' => $event->exception->getMessage(),
-            ]);
-            Wiretap::finish($frame);
-        });
+    /**
+     * Sends the frame of a job attempt, with the exception that ended it.
+     */
+    protected static function endJob(Job $job, string $status, ?\Throwable $exception = null): void
+    {
+        $frame = Wiretap::find('job', (string) $job->uuid());
+        if ($frame === null) {
+            return;
+        }
+
+        if ($exception !== null) {
+            static::recordException($exception);
+        }
+
+        $data = [
+            'job_uuid' => $job->uuid(),
+            'job_class' => $job->resolveName(),
+            'status' => $status,
+            'queue' => $job->getQueue(),
+            'attempt' => $job->attempts(),
+        ];
+        if ($exception !== null) {
+            $data['error'] = $exception->getMessage();
+        }
+        Wiretap::send('job.end', $data);
+        Wiretap::finish($frame);
     }
 
     /**

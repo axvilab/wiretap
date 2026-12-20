@@ -228,6 +228,7 @@ class Wiretap
             'job_uuid' => $start['job_uuid'] ?? '',
             'queue' => $start['queue'] ?? '',
             'status' => $end['status'] ?? 'completed',
+            'attempt' => $end['attempt'] ?? $start['attempt'] ?? 1,
             'duration_ms' => static::duration($frame),
             'memory_mb' => static::memory($frame),
         ];

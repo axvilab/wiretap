@@ -250,7 +250,8 @@ final class Payload
 
             case 'job':
                 $trace['name'] = (string) ($meta['job_class'] ?? '');
-                unset($attributes['job_class']);
+                $attributes['job_status'] = $meta['status'] ?? 'completed';
+                unset($attributes['job_class'], $attributes['status']);
                 break;
 
             case 'command':
