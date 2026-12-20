@@ -1,0 +1,40 @@
+[package]
+name = "wiretap"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.99"
+license = "MIT"
+publish = false
+
+# Laravel and the tests find the code by this name, keep it
+[lib]
+name = "app"
+
+[dependencies]
+# Serves the ingest ports, which run beside the framework's own server
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
+flate2 = "1"
+laravel-duckdb = "0.3"
+laravel-rust = { version = "0.4", default-features = false, features = ["database-sqlite"] }
+opentelemetry-proto = { version = "0.33", default-features = false, features = ["gen-tonic-messages", "trace", "with-serde"] }
+prost = "0.14"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["fs", "net", "sync", "time"] }
+tracing = "0.1"
+
+[dev-dependencies]
+tempfile = "3"
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+
+[profile.dev]
+debug = "line-tables-only"
+
+# DuckDB is C++ compiled from source: without optimisations the tests crawl, and its debug info
+# takes gigabytes
+[profile.dev.package.libduckdb-sys]
+opt-level = 3
+debug = false
+
+[profile.release]
+strip = true

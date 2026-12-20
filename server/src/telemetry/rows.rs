@@ -1,0 +1,93 @@
+//! One struct per DuckDB table: what ingest writes and what the read API returns.
+
+use laravel::time::Timestamp;
+use laravel_duckdb as duck;
+use serde::Serialize;
+use serde_json::Value;
+
+use super::{Language, SpanKind, SpanStatus, TraceKind};
+
+/// A row of `traces`: a request, job, command or scheduled task.
+#[derive(Clone, Debug, Serialize, duck::FromRow, duck::IntoRow)]
+pub struct Trace {
+    pub trace_id: String,
+    /// The id of the span this trace is; spans inside it name it as their parent.
+    pub span_id: String,
+    /// The span this one continues, such as the request that queued a job.
+    pub parent_span_id: Option<String>,
+    pub kind: TraceKind,
+    pub service: Option<String>,
+    pub language: Option<Language>,
+    /// The route, job class, command or task.
+    pub name: String,
+    pub method: Option<String>,
+    pub path: Option<String>,
+    /// The HTTP status of a request, the exit code of a command.
+    pub status: Option<i32>,
+    pub started_at: Timestamp,
+    pub duration_ms: f64,
+    pub user_id: Option<String>,
+    pub error: Option<String>,
+    pub n_plus_one: bool,
+    pub slow_queries: i32,
+    pub duplicate_queries: i32,
+    pub attributes: Value,
+}
+
+/// A row of `spans`: one thing inside a trace.
+#[derive(Clone, Debug, Serialize, duck::FromRow, duck::IntoRow)]
+pub struct Span {
+    pub trace_id: String,
+    pub span_id: String,
+    pub parent_span_id: Option<String>,
+    pub kind: SpanKind,
+    /// The SQL of a query, the key of a cache call, the class of an exception...
+    pub name: String,
+    pub started_at: Timestamp,
+    pub duration_ms: f64,
+    pub status: SpanStatus,
+    /// A query with its values taken out.
+    pub fingerprint: Option<String>,
+    /// `file:line` of the code that made the span.
+    pub location: Option<String>,
+    pub attributes: Value,
+}
+
+/// A row of `mails`: an email an app sent.
+#[derive(Clone, Debug, Serialize, duck::FromRow, duck::IntoRow)]
+pub struct Mail {
+    pub trace_id: Option<String>,
+    pub from: String,
+    /// The addresses, as a JSON list.
+    pub to: Value,
+    pub subject: String,
+    pub html: Option<String>,
+    pub text: Option<String>,
+    /// Name, content type and size of each attachment, as a JSON list.
+    pub attachments: Value,
+    pub sent_at: Timestamp,
+}
+
+/// What one payload turns into.
+#[derive(Debug, Default)]
+pub struct Batch {
+    pub traces: Vec<Trace>,
+    pub spans: Vec<Span>,
+    pub mails: Vec<Mail>,
+}
+
+impl Batch {
+    pub fn is_empty(&self) -> bool {
+        self.traces.is_empty() && self.spans.is_empty() && self.mails.is_empty()
+    }
+
+    /// Keeps only the rows of traces `keep` accepts.
+    pub fn retain_traces(&mut self, mut keep: impl FnMut(&str) -> bool) {
+        let mut decided = std::collections::HashMap::new();
+        let mut keeps = |trace_id: &str| *decided.entry(trace_id.to_owned()).or_insert_with(|| keep(trace_id));
+        self.traces.retain(|trace| keeps(&trace.trace_id));
+        self.spans.retain(|span| keeps(&span.trace_id));
+        self.mails
+            .retain(|mail| mail.trace_id.as_deref().is_none_or(&mut keeps));
+    }
+}
