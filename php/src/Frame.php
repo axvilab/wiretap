@@ -10,6 +10,9 @@ final class Frame
     /** @var list<array{type: string, ts: float, data: array}> */
     public array $events = [];
 
+    /** How many events of each type were left out past the `max_events` cap. */
+    public array $dropped = [];
+
     /** The HTTP status of a request or the exit code of a command, once known. */
     public ?int $status = null;
 

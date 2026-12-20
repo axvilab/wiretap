@@ -6,6 +6,11 @@ use Axvi\Wiretap\Contracts\DriverInterface;
 
 class Wiretap
 {
+    /** Events kept past the `max_events` cap: how a frame ends, what failed and what it queued. */
+    private const ALWAYS_KEPT = [
+        'request.end', 'job.end', 'command.end', 'schedule.end', 'schedule.failed', 'exception', 'job.queued',
+    ];
+
     /**
      * The requests, jobs, commands and tasks being recorded, innermost last. A job run on the
      * sync queue inside a request, or a command called from a job, is a frame of its own on top
@@ -95,11 +100,44 @@ class Wiretap
             return;
         }
 
+        if (count($frame->events) >= static::limit('max_events', 2000) && ! in_array($type, self::ALWAYS_KEPT, true)) {
+            $frame->dropped[$type] = ($frame->dropped[$type] ?? 0) + 1;
+
+            return;
+        }
+
         $frame->events[] = [
             'type' => $type,
             'ts' => microtime(true) - $frame->startedAt,
-            'data' => static::redactor()->redact($data),
+            'data' => static::truncate(static::redactor()->redact($data), static::limit('max_string_bytes', 65536)),
         ];
+    }
+
+    /**
+     * Strings longer than the limit cut to it, at any depth, with a marker saying how much went.
+     */
+    public static function truncate(array $data, int $maxBytes): array
+    {
+        foreach ($data as $key => $value) {
+            if (is_string($value) && strlen($value) > $maxBytes) {
+                $data[$key] = mb_strcut($value, 0, $maxBytes, 'UTF-8') . '… [' . (strlen($value) - $maxBytes) . ' more bytes]';
+            } elseif (is_array($value)) {
+                $data[$key] = static::truncate($value, $maxBytes);
+            }
+        }
+
+        return $data;
+    }
+
+    protected static function limit(string $key, int $default): int
+    {
+        try {
+            $value = (int) config("wiretap.{$key}", $default);
+        } catch (\Throwable) {
+            $value = $default;
+        }
+
+        return $value > 0 ? $value : $default;
     }
 
     /**
@@ -151,6 +189,9 @@ class Wiretap
             };
             if ($frame->aborted !== null) {
                 $meta['aborted'] = $frame->aborted;
+            }
+            if ($frame->dropped !== []) {
+                $meta['dropped_events'] = $frame->dropped;
             }
 
             app(DriverInterface::class)->send(static::encode($frame, $meta));

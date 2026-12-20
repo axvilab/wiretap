@@ -7,6 +7,13 @@ return [
 
     'ingest_key' => env('WIRETAP_INGEST_KEY', ''),
 
+    // At most this many events per request, job or command; past it they are only counted, so a
+    // long command doesn't keep everything in memory. Its end, exceptions and jobs are always kept.
+    'max_events' => env('WIRETAP_MAX_EVENTS', 2000),
+
+    // Longer text (SQL, bodies, values) is cut to this many bytes, with a marker saying how much.
+    'max_string_bytes' => env('WIRETAP_MAX_STRING_BYTES', 65536),
+
     // What is sent: 2 is traces and spans with W3C trace ids; 1 is the format of older servers.
     'format' => (int) env('WIRETAP_FORMAT', 2),
 
@@ -21,6 +28,8 @@ return [
         'redis' => [
             'connection' => env('WIRETAP_REDIS_CONNECTION', 'default'),
             'queue' => env('WIRETAP_REDIS_QUEUE', 'wiretap:events'),
+            // The most payloads the list holds; past that the oldest are dropped.
+            'max_length' => env('WIRETAP_REDIS_MAX_LENGTH', 10000),
         ],
     ],
 

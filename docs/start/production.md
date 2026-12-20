@@ -40,5 +40,7 @@ of your own.
 
 ## What it costs the application
 
-The package sends its data without waiting for an answer, packed with gzip. With many requests use
+The package sends a request's data after the response has gone to the browser (under PHP-FPM), packed with gzip, over a connection it keeps
+open, and waits at most `WIRETAP_TIMEOUT_MS` (50 ms) for the server. A job or a command waits that long when it ends. A long command keeps at
+most `WIRETAP_MAX_EVENTS` events in memory. With many requests use
 [Redis](../reference/settings.md#redis), and leave out [what you don't look at](../guide/collecting.md).

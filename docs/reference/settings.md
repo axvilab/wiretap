@@ -36,9 +36,12 @@ In the application's `.env`:
 | `WIRETAP_DRIVER` | `http` | how data is sent: `http` or `redis` |
 | `WIRETAP_FORMAT` | `2` | `2` sends traces and spans with W3C trace ids; `1` is for a server that reads only the older format |
 | `WIRETAP_TIMEOUT_MS` | `50` | the longest it waits for the server, in milliseconds |
-| `WIRETAP_MAX_PAYLOAD_BYTES` | `52428800` | more than this is dropped |
+| `WIRETAP_MAX_PAYLOAD_BYTES` | `52428800` | a trace larger than this is sent without its events, saying so |
+| `WIRETAP_MAX_EVENTS` | `2000` | events kept per request, job or command; past it they are only counted |
+| `WIRETAP_MAX_STRING_BYTES` | `65536` | longer text is cut, with a marker saying how much |
 | `WIRETAP_REDIS_CONNECTION` | `default` | the connection of `config/database.php` |
-| `WIRETAP_REDIS_QUEUE` | `wiretap:events` | the list it writes to |
+| `WIRETAP_REDIS_QUEUE` | `wiretap:events` | the list it appends to; read it from the front for the oldest first |
+| `WIRETAP_REDIS_MAX_LENGTH` | `10000` | the most the list holds; past that the oldest are dropped |
 | `WIRETAP_REPLAY_ENABLED` | on in `local` only | lets the server [retry a failed job](../guide/replay.md); `true` or `false` decides in any environment |
 | `WIRETAP_REPLAY_SECRET` | none | the secret for that |
 

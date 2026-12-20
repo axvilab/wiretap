@@ -7,7 +7,11 @@ use Illuminate\Support\Facades\Log;
 
 class HttpDriver implements DriverInterface
 {
-    private static bool $connectionWarned = false;
+    /** One handle per process, so the connection to the server is kept open between payloads. */
+    private static ?\CurlHandle $handle = null;
+
+    /** When a failure was last logged; failures are logged at most every five minutes. */
+    private static ?float $warnedAt = null;
 
     public function __construct(
         protected string $endpoint,
@@ -16,21 +20,21 @@ class HttpDriver implements DriverInterface
 
     public function send(string $payload): void
     {
-        $compressed = gzencode($payload, 6);
         $headers = [
             'Content-Type: application/json',
             'Content-Encoding: gzip',
         ];
 
-        $ingestKey = config('wiretap.ingest_key', '');
+        $ingestKey = (string) config('wiretap.ingest_key', '');
         if ($ingestKey !== '') {
             $headers[] = 'X-Wiretap-Key: ' . $ingestKey;
         }
 
-        $ch = curl_init($this->endpoint);
+        $ch = self::$handle ??= curl_init();
         curl_setopt_array($ch, [
+            CURLOPT_URL => $this->endpoint,
             CURLOPT_POST => true,
-            CURLOPT_POSTFIELDS => $compressed,
+            CURLOPT_POSTFIELDS => gzencode($payload, 6),
             CURLOPT_HTTPHEADER => $headers,
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_TIMEOUT_MS => $this->timeoutMs,
@@ -38,19 +42,22 @@ class HttpDriver implements DriverInterface
             CURLOPT_NOSIGNAL => 1,
         ]);
 
-        $result = @curl_exec($ch);
+        @curl_exec($ch);
         $errno = curl_errno($ch);
-        $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        @curl_close($ch);
+        $httpCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
 
-        if ($errno !== 0 || ($httpCode > 0 && $httpCode >= 400)) {
-            if (! self::$connectionWarned) {
-                self::$connectionWarned = true;
-                $error = $errno !== 0 ? curl_strerror($errno) : "HTTP {$httpCode}";
-                Log::warning("[Wiretap] Cannot reach server at {$this->endpoint}: {$error}");
-            }
-        } else {
-            self::$connectionWarned = false;
+        if ($errno === 0 && $httpCode < 400) {
+            return;
+        }
+
+        // A handle that failed may hold a broken connection: start the next one afresh.
+        self::$handle = null;
+
+        $now = microtime(true);
+        if (self::$warnedAt === null || $now - self::$warnedAt > 300) {
+            self::$warnedAt = $now;
+            $error = $errno !== 0 ? curl_strerror($errno) : "HTTP {$httpCode}";
+            Log::warning("[Wiretap] Cannot reach server at {$this->endpoint}: {$error}");
         }
     }
 }

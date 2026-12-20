@@ -47,11 +47,12 @@ class WiretapServiceProvider extends ServiceProvider
             return match ($driver) {
                 'http' => new HttpDriver(
                     endpoint: config('wiretap.drivers.http.endpoint', 'http://localhost:9090/ingest'),
-                    timeoutMs: config('wiretap.drivers.http.timeout_ms', 50),
+                    timeoutMs: (int) config('wiretap.drivers.http.timeout_ms', 50),
                 ),
                 'redis' => new RedisDriver(
                     connection: config('wiretap.drivers.redis.connection', 'default'),
                     queue: config('wiretap.drivers.redis.queue', 'wiretap:events'),
+                    maxLength: (int) config('wiretap.drivers.redis.max_length', 10000),
                 ),
                 default => new HttpDriver(config('wiretap.drivers.http.endpoint')),
             };
@@ -74,6 +75,12 @@ class WiretapServiceProvider extends ServiceProvider
         }
 
         Wiretap::registerShutdown();
+
+        // Octane keeps the process between requests: whatever a request left open is not the
+        // next one's.
+        Event::listen('Laravel\\Octane\\Events\\RequestReceived', fn () => Wiretap::reset());
+        Event::listen('Laravel\\Octane\\Events\\TaskReceived', fn () => Wiretap::reset());
+        Event::listen('Laravel\\Octane\\Events\\TickReceived', fn () => Wiretap::reset());
 
         /** @var \Illuminate\Foundation\Http\Kernel $kernel */
         $kernel = $this->app->make(Kernel::class);
