@@ -18,7 +18,7 @@
     "repositories": [
         {
             "type": "path",
-            "url": "../../laravel-package"
+            "url": "../../php"
         }
     ],
     "minimum-stability": "dev",

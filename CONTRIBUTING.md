@@ -25,8 +25,8 @@ wiretap/
 │   ├── Dockerfile.dev  # Dev image with air hot-reload
 │   ├── Dockerfile      # Prod multi-stage build
 │   └── .air.toml       # Air config for hot-reload
-├── laravel-package/    # axvi/wiretap-laravel (Composer package)
-├── test-app/           # Laravel test application
+├── php/                # axvi/wiretap-laravel (Composer package)
+├── test-apps/php/      # Laravel test app (Laravel 12 or 13)
 ├── docker-compose.yml  # Full dev environment
 ├── Makefile            # All commands via docker compose
 └── docs/               # Documentation
@@ -54,7 +54,7 @@ wiretap/
 - **lucide-vue-next** — icons
 - **Vitest** + **@vue/test-utils** — testing
 
-### PHP Package (laravel-package/)
+### PHP Package (php/)
 - **PHP 8.2+**, **Laravel 12/13**
 - Zero-config via auto-discovery
 - 18 listeners: queries, exceptions, jobs, cache, mail, notifications, http client, transactions, auth, commands, schedule, gate, var dumper, validation, broadcasts, logs, models, views
@@ -115,8 +115,8 @@ Everything runs in Docker. No Go, Node, or PHP on the host.
 | 8080 | wiretap | Web UI (prod embedded assets) |
 | 9090 | wiretap | Ingest API (receives events from PHP) |
 | 1025 | wiretap | SMTP server (intercepts emails) |
-| 8000 | laravel | Test Laravel app |
-| 3306 | mysql | MySQL for test-app |
+| 8000 | app | PHP test app |
+| 3306 | mysql | MySQL for the test app |
 | 6379 | redis | Redis for queues/cache/ingest |
 
 ### Commands (all via docker compose)

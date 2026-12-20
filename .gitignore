@@ -8,9 +8,13 @@ go-server/frontend/node_modules/
 go-server/frontend/dist/
 
 # PHP
-laravel-package/vendor/
-test-app/vendor/
-test-app/node_modules/
+vendor/
+node_modules/
+.phpunit.cache/
+.phpunit.result.cache
+*.sqlite
+*.sqlite-journal
+tests/compatibility/composer.lock
 
 # DuckDB
 *.duckdb
