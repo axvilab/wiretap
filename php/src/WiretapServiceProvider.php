@@ -318,7 +318,7 @@ class WiretapServiceProvider extends ServiceProvider
             $msg = $event->message;
             // Links the mail to this trace when Wiretap's SMTP port catches it
             $frame = Wiretap::current();
-            if ($frame !== null && ! $msg->getHeaders()->has('X-Wiretap-Trace')) {
+            if ($frame !== null && ! $msg->getHeaders()->has('X-Wiretap-Trace') && MailTraceHeader::wanted($event->data['mailer'] ?? null)) {
                 $msg->getHeaders()->addTextHeader('X-Wiretap-Trace', $frame->traceId);
             }
             Wiretap::send('mail.sending', [

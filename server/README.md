@@ -76,9 +76,11 @@ envelope recipients that no header names are its `bcc`. The raw message and each
 files in `WIRETAP_MAIL_PATH/<id>/`, and the row lists the attachments' names, types and sizes.
 Retention and `WIRETAP_MAX_SIZE` delete the files with the rows, and the size counts them.
 
-A message with an `X-Wiretap-Trace: <trace id>` header is linked to that trace; the PHP package
-adds it. The SMTP port answers each message with `queued as <id>`, the mail's id; when an app's
-payload reports that id for a mail it sent, the payload's copy is skipped.
+A message with an `X-Wiretap-Trace: <trace id>` header is linked to that trace. The PHP package
+adds it when the mailer sends to this port (`WIRETAP_MAIL_TRACE_HEADER`: `auto`, `always` or
+`never`; `WIRETAP_SMTP_HOST` defaults to the host of `WIRETAP_URL`, `WIRETAP_SMTP_PORT` to 1025).
+The SMTP port answers each message with `queued as <id>`, the mail's id; when an app's payload
+reports that id for a mail it sent, the payload's copy is skipped.
 
 Attachments download with `Content-Disposition: attachment` and `X-Content-Type-Options: nosniff`;
 a type a browser could run, such as HTML or SVG, is sent as `application/octet-stream`.
