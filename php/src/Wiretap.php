@@ -85,6 +85,9 @@ class Wiretap
         return static::current()?->events ?? [];
     }
 
+    /**
+     * Records an event in the current frame, with its secrets masked.
+     */
     public static function send(string $type, array $data): void
     {
         $frame = static::current();
@@ -95,8 +98,28 @@ class Wiretap
         $frame->events[] = [
             'type' => $type,
             'ts' => microtime(true) - $frame->startedAt,
-            'data' => $data,
+            'data' => static::redactor()->redact($data),
         ];
+    }
+
+    /**
+     * The redactor for the `mask_fields` patterns of the config.
+     */
+    public static function redactor(): Redactor
+    {
+        static $patterns = null, $redactor = null;
+
+        try {
+            $current = (array) config('wiretap.mask_fields', []);
+        } catch (\Throwable) {
+            $current = [];
+        }
+        if ($redactor === null || $current !== $patterns) {
+            $patterns = $current;
+            $redactor = new Redactor($current);
+        }
+
+        return $redactor;
     }
 
     /**
@@ -421,22 +444,15 @@ class Wiretap
 
     public static function maskSensitive(array $data): array
     {
-        return static::maskFields($data, config('wiretap.mask_fields', []));
+        return static::redactor()->redact($data);
     }
 
     /**
-     * Mask sensitive fields in data recursively.
+     * Masks the values of keys that match the patterns, at any depth.
      * Pure function — no Laravel dependencies.
      */
     public static function maskFields(array $data, array $fields): array
     {
-        foreach ($data as $key => &$value) {
-            if (is_array($value)) {
-                $value = static::maskFields($value, $fields);
-            } elseif (in_array(strtolower($key), $fields, true)) {
-                $value = '***';
-            }
-        }
-        return $data;
+        return (new Redactor($fields))->redact($data);
     }
 }

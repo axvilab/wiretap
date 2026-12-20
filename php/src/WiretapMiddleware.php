@@ -33,9 +33,9 @@ class WiretapMiddleware
 
         $bodyFilter = config('wiretap.requests.body', 'all');
         if ($bodyFilter !== 'none') {
+            // Secret headers (cookie, authorization, tokens) are masked when the event is recorded.
             $data['headers'] = collect($request->headers->all())
                 ->map(fn ($v) => $v[0] ?? '')
-                ->except(['cookie', 'authorization'])
                 ->toArray();
 
             $input = $request->all();

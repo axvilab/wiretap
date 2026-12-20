@@ -116,7 +116,7 @@ class WiretapServiceProvider extends ServiceProvider
             }
             Wiretap::send('query', [
                 'sql' => $query->sql,
-                'bindings' => Wiretap::bindings($query->bindings),
+                'bindings' => Wiretap::redactor()->bindings($query->sql, Wiretap::bindings($query->bindings)),
                 'time_ms' => $query->time,
                 'connection' => $query->connectionName,
             ]);
@@ -148,7 +148,11 @@ class WiretapServiceProvider extends ServiceProvider
             'message' => $e->getMessage(),
             'file' => $e->getFile(),
             'line' => $e->getLine(),
-            'trace' => array_slice($e->getTrace(), 0, 10),
+            // Without the arguments of each call: they can hold the password given to Hash::check.
+            'trace' => array_map(
+                fn (array $frame) => array_diff_key($frame, ['args' => true]),
+                array_slice($e->getTrace(), 0, 10),
+            ),
         ]);
     }
 
@@ -463,18 +467,17 @@ class WiretapServiceProvider extends ServiceProvider
         foreach ($request->getHeaders() as $name => $values) {
             $headers[$name] = implode(', ', $values);
         }
-        unset($headers['Authorization'], $headers['authorization']);
 
         $data = [
             'span_id' => $spanId,
             'method' => $request->getMethod(),
-            'url' => (string) $request->getUri(),
+            'url' => Wiretap::redactor()->url((string) $request->getUri()),
             'headers' => $headers,
         ];
 
         $body = static::readBody($request->getBody());
         if ($body !== null && $body !== '') {
-            $data['body'] = $body;
+            $data['body'] = Wiretap::redactor()->body($body, $request->getHeaderLine('Content-Type'));
         }
 
         return $data;
@@ -512,7 +515,7 @@ class WiretapServiceProvider extends ServiceProvider
         if ($body === null) {
             $data['response_body_skipped'] = 'stream';
         } else {
-            $data['response_body'] = $body;
+            $data['response_body'] = Wiretap::redactor()->body($body, $contentType);
             $data['response_size'] = $stream->getSize() ?? strlen($body);
             if ($data['response_size'] > strlen($body)) {
                 $data['response_truncated'] = true;
@@ -858,10 +861,11 @@ class WiretapServiceProvider extends ServiceProvider
                     // Convert non-scalar values to strings for safe transport
                     $safe = [];
                     foreach ($viewData as $key => $value) {
-                        if (is_scalar($value) || is_null($value)) {
+                        if (is_scalar($value) || is_null($value) || is_array($value)) {
                             $safe[$key] = $value;
-                        } elseif (is_array($value)) {
-                            $safe[$key] = $value;
+                        } elseif ($value instanceof \Illuminate\Contracts\Support\Arrayable) {
+                            // A model as it serializes, so its hidden attributes stay hidden.
+                            $safe[$key] = $value->toArray();
                         } else {
                             $safe[$key] = print_r($value, true);
                         }

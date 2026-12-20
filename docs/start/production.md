@@ -35,7 +35,7 @@ volumes:
 
 Seven days, or as many as `WIRETAP_RETENTION_DAYS` says. Older data is deleted.
 
-Passwords, tokens and card numbers are [masked](../guide/collecting.md#hide-fields) before they leave the application. Look over that list and add fields
+Passwords, tokens, cookies and card numbers are [masked](../guide/collecting.md#hide-secrets) before they leave the application. Look over that list and add fields
 of your own.
 
 ## What it costs the application

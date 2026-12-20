@@ -72,16 +72,37 @@ It is the address for a request, the SQL for a query and the class for a job.
 ],
 ```
 
-## Hide fields
+## Hide secrets
 
 ```php
 'mask_fields' => [
-    'password',
-    'password_confirmation',
-    'token',
-    'secret',
-    'credit_card',
+    '*password*',
+    '*token*',
+    '*secret*',
+    '*api_key*',
+    '*apikey*',
+    'authorization',
+    'proxy-authorization',
+    'cookie',
+    'set-cookie',
+    'php-auth-pw',
+    '*credit_card*',
+    '*card_number*',
+    'cvv',
+    'cvc',
 ],
 ```
 
-Their values become `***` before they leave the application, at any depth and in any case of letters. Add what is private in yours.
+A field whose name matches one of these has its whole value replaced with `***` before it leaves the application. `*` stands for anything,
+the case of letters doesn't matter, and `-` and `_` are the same, so `*api_key*` also hides the `X-Api-Key` header.
+
+It applies everywhere data is collected, at any depth:
+
+- the headers and body of a request, and the query values of the URL of an outgoing call;
+- the headers and the JSON or form body of an outgoing call and of its answer;
+- query values, when the SQL compares or inserts them into a column with such a name (`where "remember_token" = ?`,
+  `insert into users (email, password) ...`);
+- log context, view data, the data of jobs, notifications and broadcasts.
+
+Exceptions are sent without the arguments of each call in their stack. Text that isn't split into fields, such as a dump or the body of an
+email, is sent as it is. Add the names of what is private in your application.

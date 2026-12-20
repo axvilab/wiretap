@@ -29,13 +29,24 @@ return [
         'secret' => env('WIRETAP_REPLAY_SECRET', ''),
     ],
 
-    // Global field masking — applied everywhere data is captured
+    // Secret keys: their values become *** before anything leaves the app, at any depth, in
+    // headers, bodies, query values, outgoing calls, log context, view data, job and notification
+    // data and broadcasts. `*` stands for anything; case and `-`/`_` don't matter.
     'mask_fields' => [
-        'password',
-        'password_confirmation',
-        'token',
-        'secret',
-        'credit_card',
+        '*password*',
+        '*token*',
+        '*secret*',
+        '*api_key*',
+        '*apikey*',
+        'authorization',
+        'proxy-authorization',
+        'cookie',
+        'set-cookie',
+        'php-auth-pw',
+        '*credit_card*',
+        '*card_number*',
+        'cvv',
+        'cvc',
     ],
 
     // --- Per-type configuration ---
