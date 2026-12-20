@@ -1,6 +1,6 @@
 //! The fixed sets of values Wiretap stores: kinds of traces and spans, languages, checks.
 //!
-//! DuckDB keeps them as text, in lower case; Rust code only ever sees the enums.
+//! DuckDB and SQLite keep them as text, in lower case; Rust code only ever sees the enums.
 
 use laravel_duckdb::{Decode, Encode, Error, Param, Result, Row};
 use serde::{Deserialize, Serialize};
@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 macro_rules! text_enum {
     ($(#[$meta:meta])* $name:ident { $($variant:ident => $text:literal),+ $(,)? }) => {
         $(#[$meta])*
-        #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+        #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, laravel::Enum)]
         #[serde(rename_all = "snake_case")]
         pub enum $name {
             $($variant),+

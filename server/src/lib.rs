@@ -4,6 +4,7 @@ pub mod http;
 pub mod ingest;
 pub mod mail;
 pub mod models;
+pub mod monitor;
 pub mod routes;
 pub mod storage;
 pub mod telemetry;

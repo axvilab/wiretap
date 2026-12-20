@@ -4,7 +4,7 @@ use laravel::prelude::*;
 use laravel_duckdb::{DuckDbRegistrar, RegistersDuckDb, Retention};
 
 use crate::config::Wiretap;
-use crate::{ingest, mail, routes, storage};
+use crate::{ingest, mail, monitor, routes, storage};
 
 laravel::db::migrations!(fn migrations = "database/migrations");
 laravel_duckdb::migrations!(fn duck_migrations = "database/duckdb");
@@ -74,6 +74,11 @@ pub fn configure() -> ApplicationBuilder {
                 .every(200.milliseconds(), ingest::drain)
                 .name("wiretap-drain")
                 .immediately()
+                .when(|host| host.is_server());
+            // Starts the site checks that are due; each runs in a task of its own.
+            ticks
+                .every(5.seconds(), monitor::tick)
+                .name("wiretap-monitor")
                 .when(|host| host.is_server());
             ticks
                 .every(1.minutes(), storage::enforce_max_size)

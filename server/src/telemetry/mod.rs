@@ -8,7 +8,7 @@ pub mod sample;
 pub mod tree;
 
 pub use kinds::{CheckKind, Language, SpanKind, SpanStatus, TraceKind};
-pub use rows::{Batch, Mail, Span, Trace};
+pub use rows::{Batch, Check, Mail, Span, Trace};
 
 use laravel::time::Timestamp;
 

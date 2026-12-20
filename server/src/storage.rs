@@ -80,6 +80,9 @@ pub async fn delete_before(cutoff: Timestamp) -> duck::Result<()> {
     duck::query!("DELETE FROM spans WHERE started_at < {cutoff}")
         .execute()
         .await?;
+    duck::query!("DELETE FROM checks WHERE checked_at < {cutoff}")
+        .execute()
+        .await?;
     crate::mail::delete_before(cutoff).await?;
     duck::query!("CHECKPOINT").statement().await
 }

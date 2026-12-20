@@ -1,5 +1,6 @@
 //! The ingest ports: `POST /ingest` on `WIRETAP_INGEST_PORT` and `POST /v1/traces` on
-//! `WIRETAP_OTLP_PORT`.
+//! `WIRETAP_OTLP_PORT`. The first also takes the heartbeats of watched sites at
+//! `/heartbeat/{token}`, where the token is the key.
 //!
 //! They run in the server beside the framework's own port, which serves the read API and the UI,
 //! because each listens on an address of its own. They do nothing but check the key, unzip the
@@ -11,10 +12,11 @@ use std::sync::{Arc, OnceLock};
 
 use axum::Router;
 use axum::body::Bytes;
-use axum::extract::{DefaultBodyLimit, State};
+use axum::extract::{DefaultBodyLimit, Path, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
-use axum::routing::post;
+use axum::routing::{get, post};
+use laravel::context::Context;
 use tokio::sync::watch;
 
 use super::{Buffer, Format, Item, buffer};
@@ -31,6 +33,8 @@ static STOP: OnceLock<watch::Sender<bool>> = OnceLock::new();
 struct Ingest {
     buffer: Arc<Buffer>,
     key: Option<Arc<str>>,
+    /// The application's context, for the heartbeats, which read and write its databases.
+    context: Option<Context>,
 }
 
 /// Starts the ingest ports, once; a port that couldn't be opened is tried again on the next call.
@@ -39,10 +43,13 @@ pub async fn listen() -> laravel::Result<()> {
     let state = Ingest {
         buffer: buffer().await?,
         key: config.ingest_key.filter(|key| !key.is_empty()).map(Arc::from),
+        context: Context::current(),
     };
     let host = config.ingest_host.as_str();
 
-    let wiretap = Router::new().route("/ingest", post(wiretap_format));
+    let wiretap = Router::new()
+        .route("/ingest", post(wiretap_format))
+        .route("/heartbeat/{token}", get(heartbeat).post(heartbeat));
     serve(
         &INGEST_LISTENING,
         host,
@@ -157,6 +164,26 @@ async fn otlp_traces(State(ingest): State<Ingest>, headers: HeaderMap, body: Byt
     }
 }
 
+/// A heartbeat of a watched site. The token in the path is its key, so it needs no ingest key.
+async fn heartbeat(State(ingest): State<Ingest>, Path(token): Path<String>) -> Response {
+    let Some(context) = ingest.context else {
+        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+    };
+    match context.scope(crate::monitor::beat(&token)).await {
+        Ok(true) => (
+            StatusCode::OK,
+            [(header::CONTENT_TYPE, "application/json")],
+            r#"{"status":"ok"}"#,
+        )
+            .into_response(),
+        Ok(false) => (StatusCode::NOT_FOUND, "unknown heartbeat").into_response(),
+        Err(error) => {
+            tracing::error!(%error, "a heartbeat can't be stored");
+            StatusCode::INTERNAL_SERVER_ERROR.into_response()
+        }
+    }
+}
+
 /// The key, then the body unzipped within the limit.
 fn check(ingest: &Ingest, headers: &HeaderMap, body: &[u8]) -> Result<Vec<u8>, Response> {
     if let Some(key) = &ingest.key {
@@ -252,6 +279,7 @@ mod tests {
         let ingest = |key: Option<&str>| Ingest {
             buffer: Arc::new(Buffer::new(super::super::Spool::new("unused"))),
             key: key.map(Arc::from),
+            context: None,
         };
         let mut headers = HeaderMap::new();
         assert!(check(&ingest(None), &headers, b"{}").is_ok());
