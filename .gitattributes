@@ -11,6 +11,5 @@
 /tests export-ignore
 /php/.gitignore export-ignore
 /php/composer.json export-ignore
-/php/composer.lock export-ignore
 /php/phpunit.xml export-ignore
 /php/tests export-ignore

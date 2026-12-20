@@ -8,9 +8,13 @@ go-server/frontend/node_modules/
 go-server/frontend/dist/
 
 # PHP
-php/vendor/
-test-apps/php/vendor/
-test-apps/php/node_modules/
+vendor/
+node_modules/
+.phpunit.cache/
+.phpunit.result.cache
+*.sqlite
+*.sqlite-journal
+tests/compatibility/composer.lock
 
 # DuckDB
 *.duckdb
