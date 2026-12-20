@@ -6,16 +6,28 @@ use Axvi\Wiretap\Contracts\DriverInterface;
 
 class Wiretap
 {
-    /** The request, job, command or task being recorded. */
-    protected static ?Frame $frame = null;
+    /**
+     * The requests, jobs, commands and tasks being recorded, innermost last. A job run on the
+     * sync queue inside a request, or a command called from a job, is a frame of its own on top
+     * of the one it runs in, and the outer one goes on when it ends.
+     *
+     * @var list<Frame>
+     */
+    protected static array $stack = [];
 
     /**
      * Starts recording a request, job, command or scheduled task. With a parent it continues that
-     * trace, such as the one of the request that queued a job.
+     * trace, such as the one of the request that queued a job; without one it sits under the
+     * current frame, or starts a trace of its own.
      */
-    public static function start(string $kind = 'request', ?TraceContext $parent = null): Frame
+    public static function start(string $kind = 'request', ?TraceContext $parent = null, string $key = ''): Frame
     {
-        return static::$frame = new Frame(
+        $outer = static::current();
+        if ($parent === null && $outer !== null) {
+            $parent = new TraceContext($outer->traceId, $outer->spanId);
+        }
+
+        $frame = new Frame(
             kind: $kind,
             traceId: $parent?->traceId ?? TraceContext::newTraceId(),
             spanId: TraceContext::newSpanId(),
@@ -23,16 +35,35 @@ class Wiretap
             startedAt: microtime(true),
             startMemory: memory_get_usage(true),
         );
+        $frame->key = $key;
+        static::$stack[] = $frame;
+
+        return $frame;
     }
 
     public static function active(): bool
     {
-        return static::$frame !== null;
+        return static::$stack !== [];
     }
 
     public static function current(): ?Frame
     {
-        return static::$frame;
+        return static::$stack === [] ? null : static::$stack[count(static::$stack) - 1];
+    }
+
+    /**
+     * The innermost open frame of this kind, and with this key when given.
+     */
+    public static function find(string $kind, ?string $key = null): ?Frame
+    {
+        for ($i = count(static::$stack) - 1; $i >= 0; $i--) {
+            $frame = static::$stack[$i];
+            if ($frame->kind === $kind && ($key === null || $frame->key === $key)) {
+                return $frame;
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -41,7 +72,7 @@ class Wiretap
      */
     public static function childContext(): ?TraceContext
     {
-        $frame = static::$frame;
+        $frame = static::current();
 
         return $frame === null ? null : new TraceContext($frame->traceId, TraceContext::newSpanId());
     }
@@ -51,12 +82,12 @@ class Wiretap
      */
     public static function events(): array
     {
-        return static::$frame?->events ?? [];
+        return static::current()?->events ?? [];
     }
 
     public static function send(string $type, array $data): void
     {
-        $frame = static::$frame;
+        $frame = static::current();
         if ($frame === null) {
             return;
         }
@@ -69,16 +100,24 @@ class Wiretap
     }
 
     /**
-     * Ends the current frame and sends it.
+     * Ends a frame (the current one when none is given) and sends it. Frames still open inside it
+     * end first, so nothing they recorded is lost.
      */
-    public static function finish(): void
+    public static function finish(?Frame $frame = null): void
     {
-        $frame = static::$frame;
-        static::$frame = null;
-        if ($frame === null) {
+        $frame ??= static::current();
+        if ($frame === null || ! in_array($frame, static::$stack, true)) {
             return;
         }
 
+        do {
+            $top = array_pop(static::$stack);
+            static::deliver($top);
+        } while ($top !== $frame);
+    }
+
+    protected static function deliver(Frame $frame): void
+    {
         try {
             $meta = match ($frame->kind) {
                 'request' => static::buildRequestMeta($frame),
@@ -142,7 +181,7 @@ class Wiretap
 
     public static function reset(): void
     {
-        static::$frame = null;
+        static::$stack = [];
     }
 
     protected static function duration(Frame $frame): float

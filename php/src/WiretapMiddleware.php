@@ -54,7 +54,7 @@ class WiretapMiddleware
 
     public function terminate(Request $request, Response $response): void
     {
-        $frame = Wiretap::current();
+        $frame = Wiretap::find('request');
         if ($frame === null) {
             return;
         }
@@ -66,6 +66,6 @@ class WiretapMiddleware
             'memory_mb' => round(memory_get_usage(true) / 1024 / 1024, 2),
         ]);
 
-        Wiretap::finish();
+        Wiretap::finish($frame);
     }
 }

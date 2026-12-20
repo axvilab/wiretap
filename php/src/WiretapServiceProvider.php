@@ -159,7 +159,7 @@ class WiretapServiceProvider extends ServiceProvider
             }
 
             $payload = $event->job->payload();
-            Wiretap::start('job', TraceContext::parse($payload['trace']['traceparent'] ?? null));
+            Wiretap::start('job', TraceContext::parse($payload['trace']['traceparent'] ?? null), (string) $event->job->uuid());
 
             $jobData = [
                 'job_uuid' => $event->job->uuid(),
@@ -189,16 +189,24 @@ class WiretapServiceProvider extends ServiceProvider
         });
 
         Queue::after(function (JobProcessed $event) {
+            $frame = Wiretap::find('job', (string) $event->job->uuid());
+            if ($frame === null) {
+                return;
+            }
             Wiretap::send('job.end', [
                 'job_uuid' => $event->job->uuid(),
                 'job_class' => $event->job->resolveName(),
                 'status' => 'completed',
                 'queue' => $event->job->getQueue(),
             ]);
-            Wiretap::finish();
+            Wiretap::finish($frame);
         });
 
         Queue::failing(function (JobFailed $event) {
+            $frame = Wiretap::find('job', (string) $event->job->uuid());
+            if ($frame === null) {
+                return;
+            }
             Wiretap::send('job.end', [
                 'job_uuid' => $event->job->uuid(),
                 'job_class' => $event->job->resolveName(),
@@ -206,7 +214,7 @@ class WiretapServiceProvider extends ServiceProvider
                 'queue' => $event->job->getQueue(),
                 'error' => $event->exception->getMessage(),
             ]);
-            Wiretap::finish();
+            Wiretap::finish($frame);
         });
     }
 
@@ -575,7 +583,8 @@ class WiretapServiceProvider extends ServiceProvider
                 return;
             }
             // A command started by another traced process continues its trace, as Laravel Rust does.
-            Wiretap::start('command', TraceContext::parse(getenv('TRACEPARENT') ?: null));
+            $parent = Wiretap::active() ? null : TraceContext::parse(getenv('TRACEPARENT') ?: null);
+            Wiretap::start('command', $parent, (string) $event->command);
             Wiretap::send('command.start', [
                 'command' => $event->command,
                 'input' => (string) $event->input,
@@ -583,12 +592,15 @@ class WiretapServiceProvider extends ServiceProvider
         });
 
         Event::listen(\Illuminate\Console\Events\CommandFinished::class, function ($event) {
-            if (! Wiretap::active()) return;
+            $frame = Wiretap::find('command', (string) $event->command);
+            if ($frame === null) {
+                return;
+            }
             Wiretap::send('command.end', [
                 'command' => $event->command,
                 'exit_code' => $event->exitCode,
             ]);
-            Wiretap::finish();
+            Wiretap::finish($frame);
         });
     }
 
@@ -601,7 +613,7 @@ class WiretapServiceProvider extends ServiceProvider
         Event::listen(\Illuminate\Console\Events\ScheduledTaskStarting::class, function ($event) {
             $command = $event->task->command ?? $event->task->description;
             if (Wiretap::shouldIgnore('schedule', $command)) return;
-            Wiretap::start('schedule');
+            Wiretap::start('schedule', null, (string) spl_object_id($event->task));
             Wiretap::send('schedule.start', [
                 'expression' => $event->task->expression,
                 'command' => $command,
@@ -609,22 +621,24 @@ class WiretapServiceProvider extends ServiceProvider
         });
 
         Event::listen(\Illuminate\Console\Events\ScheduledTaskFinished::class, function ($event) {
-            if (! Wiretap::active()) return;
+            $frame = Wiretap::find('schedule', (string) spl_object_id($event->task));
+            if ($frame === null) return;
             Wiretap::send('schedule.end', [
                 'expression' => $event->task->expression,
                 'command' => $event->task->command ?? $event->task->description,
             ]);
-            Wiretap::finish();
+            Wiretap::finish($frame);
         });
 
         if (class_exists(\Illuminate\Console\Events\ScheduledTaskFailed::class)) {
             Event::listen(\Illuminate\Console\Events\ScheduledTaskFailed::class, function ($event) {
-                if (! Wiretap::active()) return;
+                $frame = Wiretap::find('schedule', (string) spl_object_id($event->task));
+                if ($frame === null) return;
                 Wiretap::send('schedule.failed', [
                     'expression' => $event->task->expression,
                     'error' => $event->exception->getMessage(),
                 ]);
-                Wiretap::finish();
+                Wiretap::finish($frame);
             });
         }
     }

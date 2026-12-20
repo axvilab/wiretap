@@ -13,8 +13,8 @@ final class Frame
     /** The HTTP status of a request or the exit code of a command, once known. */
     public ?int $status = null;
 
-    /** The route, job class, command or task, once known. */
-    public string $name = '';
+    /** What its end event names it by: a job's uuid, a command's name. */
+    public string $key = '';
 
     public function __construct(
         public readonly string $kind,
