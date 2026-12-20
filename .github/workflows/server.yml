@@ -175,6 +175,8 @@ jobs:
           php artisan queue:work --stop-when-empty --tries=1
       - name: Check what Wiretap stored
         run: bash server/tests/e2e/php.sh
+      - name: Check site monitoring
+        run: bash server/tests/e2e/monitor.sh
       - name: Logs
         if: always()
         run: |

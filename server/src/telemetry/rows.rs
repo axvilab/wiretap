@@ -5,7 +5,7 @@ use laravel_duckdb as duck;
 use serde::Serialize;
 use serde_json::Value;
 
-use super::{Language, SpanKind, SpanStatus, TraceKind};
+use super::{CheckKind, Language, SpanKind, SpanStatus, TraceKind};
 
 /// A row of `traces`: a request, job, command or scheduled task.
 #[derive(Clone, Debug, Serialize, duck::FromRow, duck::IntoRow)]
@@ -84,6 +84,19 @@ impl Mail {
     pub fn new_id() -> String {
         laravel::str::uuid7().to_string()
     }
+}
+
+/// A row of `checks`: one check of a watched site.
+#[derive(Clone, Debug, Serialize, duck::FromRow, duck::IntoRow)]
+pub struct Check {
+    pub site_id: i64,
+    pub kind: CheckKind,
+    pub checked_at: Timestamp,
+    pub ok: bool,
+    /// How long the site took to answer; none for a heartbeat or a failed connection.
+    pub duration_ms: Option<f64>,
+    /// What was seen, such as `200 OK` or `expires 2027-03-01`, or why the check failed.
+    pub detail: Option<String>,
 }
 
 /// What one payload turns into.
