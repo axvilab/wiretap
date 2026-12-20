@@ -11,6 +11,9 @@ COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
 WORKDIR /var/www/html
 
+# Laravel version to install; set LARAVEL=^13.0 to run the app on Laravel 13.
+ENV LARAVEL=^12.0
+
 EXPOSE 8000
 
-CMD bash -c "composer install --quiet 2>/dev/null; php artisan key:generate --force 2>/dev/null; php artisan migrate --force 2>/dev/null; php artisan serve --host=0.0.0.0 --port=8000"
+CMD bash -c "composer update --quiet --no-interaction --with \"laravel/framework:$LARAVEL\" 2>/dev/null; php artisan key:generate --force 2>/dev/null; php artisan migrate --force 2>/dev/null; php artisan serve --host=0.0.0.0 --port=8000"

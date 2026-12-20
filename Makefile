@@ -31,44 +31,23 @@ ui-build:
 ui-sh:
 	docker compose exec frontend sh
 
-# === Laravel apps ===
-app-setup-12:
-	docker compose exec laravel-12 composer install
-	docker compose exec laravel-12 php artisan key:generate --force
-	docker compose exec laravel-12 php artisan migrate --force
-
-app-setup-13:
-	docker compose exec laravel-13 composer install
-	docker compose exec laravel-13 php artisan key:generate --force
-	docker compose exec laravel-13 php artisan migrate --force
-
+# === PHP test app ===
+# Runs on Laravel 12; for Laravel 13: LARAVEL=^13.0 make up
 app-setup:
-	$(MAKE) app-setup-12
-	$(MAKE) app-setup-13
+	docker compose exec app sh -c 'composer update --with "laravel/framework:$$LARAVEL"'
+	docker compose exec app php artisan key:generate --force
+	docker compose exec app php artisan migrate --force
 
-app-sh-12:
-	docker compose exec laravel-12 bash
-
-app-sh-13:
-	docker compose exec laravel-13 bash
+app-sh:
+	docker compose exec app bash
 
 # === Traffic (run all test routes) ===
-traffic-12:
-	docker compose exec laravel-12 bash /var/www/html/run-routes.sh http://localhost:8000
-
-traffic-13:
-	docker compose exec laravel-13 bash /var/www/html/run-routes.sh http://localhost:8000
-
-traffic-all:
-	@echo "=== Laravel 12 ==="
-	$(MAKE) traffic-12
-	@echo ""
-	@echo "=== Laravel 13 ==="
-	$(MAKE) traffic-13
+traffic:
+	docker compose exec app bash /var/www/html/run-routes.sh http://localhost:8000
 
 # === Tests ===
 php-test:
-	docker compose exec laravel-12 composer test --working-dir=/var/www/packages/wiretap
+	docker compose exec app composer test --working-dir=/var/www/packages/wiretap
 
 test-all:
 	$(MAKE) go-test
@@ -79,4 +58,4 @@ release:
 	docker compose exec frontend npm run build
 	docker build -t ghcr.io/axvilab/wiretap ./go-server
 
-.PHONY: up down logs logs-wiretap logs-frontend go-test go-build go-sh ui-build ui-sh app-setup-12 app-setup-13 app-setup app-sh-12 app-sh-13 traffic-12 traffic-13 traffic-all php-test test-all release
+.PHONY: up down logs logs-wiretap logs-frontend go-test go-build go-sh ui-build ui-sh app-setup app-sh traffic php-test test-all release

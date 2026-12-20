@@ -1,5 +1,5 @@
 #!/bin/bash
-# Run all test routes against a Laravel test-app
+# Run all test routes against the PHP test app
 # Usage: ./run-routes.sh http://localhost:8000
 
 BASE="${1:-http://localhost:8000}"

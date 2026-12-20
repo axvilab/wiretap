@@ -26,7 +26,7 @@ wiretap/
 │   ├── Dockerfile      # Prod multi-stage build
 │   └── .air.toml       # Air config for hot-reload
 ├── php/                # axvi/wiretap-laravel (Composer package)
-├── test-app/           # Laravel test application
+├── test-apps/php/      # Laravel test app (Laravel 12 or 13)
 ├── docker-compose.yml  # Full dev environment
 ├── Makefile            # All commands via docker compose
 └── docs/               # Documentation
@@ -115,8 +115,8 @@ Everything runs in Docker. No Go, Node, or PHP on the host.
 | 8080 | wiretap | Web UI (prod embedded assets) |
 | 9090 | wiretap | Ingest API (receives events from PHP) |
 | 1025 | wiretap | SMTP server (intercepts emails) |
-| 8000 | laravel | Test Laravel app |
-| 3306 | mysql | MySQL for test-app |
+| 8000 | app | PHP test app |
+| 3306 | mysql | MySQL for the test app |
 | 6379 | redis | Redis for queues/cache/ingest |
 
 ### Commands (all via docker compose)

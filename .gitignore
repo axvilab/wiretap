@@ -9,8 +9,8 @@ go-server/frontend/dist/
 
 # PHP
 php/vendor/
-test-app/vendor/
-test-app/node_modules/
+test-apps/php/vendor/
+test-apps/php/node_modules/
 
 # DuckDB
 *.duckdb

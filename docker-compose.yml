@@ -24,7 +24,7 @@ services:
       - WIRETAP_SMTP_PORT=1025
       - WIRETAP_PASSWORD=${WIRETAP_PASSWORD:-}
       - WIRETAP_INGEST_KEY=${WIRETAP_INGEST_KEY:-}
-      - WIRETAP_APP_URL=http://laravel-12:8000
+      - WIRETAP_APP_URL=http://app:8000
       - WIRETAP_REPLAY_SECRET=${WIRETAP_REPLAY_SECRET:-}
       - WIRETAP_REDIS_ADDR=redis:6379
     networks:
@@ -68,24 +68,25 @@ services:
     networks:
       - wiretap-net
 
-  # === Laravel 12 ===
+  # === PHP test app (Laravel 12 by default, LARAVEL=^13.0 for 13) ===
 
-  laravel-12:
-    container_name: wiretap-laravel-12
+  app:
+    container_name: wiretap-app
     build:
-      context: ./test-apps/laravel-12
+      context: ./test-apps/php
       dockerfile: Dockerfile
     ports:
-      - "8012:8000"
+      - "8000:8000"
     volumes:
-      - ./test-apps/laravel-12:/var/www/html
+      - ./test-apps/php:/var/www/html
       - ./php:/var/www/packages/wiretap
     environment:
+      - LARAVEL=${LARAVEL:-^12.0}
       - APP_ENV=local
       - APP_DEBUG=true
       - DB_CONNECTION=mysql
       - DB_HOST=mysql
-      - DB_DATABASE=laravel12
+      - DB_DATABASE=laravel
       - DB_USERNAME=root
       - DB_PASSWORD=secret
       - REDIS_HOST=redis
@@ -107,20 +108,20 @@ services:
     networks:
       - wiretap-net
 
-  worker-12:
-    container_name: wiretap-worker-12
+  worker:
+    container_name: wiretap-worker
     build:
-      context: ./test-apps/laravel-12
+      context: ./test-apps/php
       dockerfile: Dockerfile
     command: php artisan queue:work redis --tries=3
     volumes:
-      - ./test-apps/laravel-12:/var/www/html
+      - ./test-apps/php:/var/www/html
       - ./php:/var/www/packages/wiretap
     environment:
       - APP_ENV=local
       - DB_CONNECTION=mysql
       - DB_HOST=mysql
-      - DB_DATABASE=laravel12
+      - DB_DATABASE=laravel
       - DB_USERNAME=root
       - DB_PASSWORD=secret
       - REDIS_HOST=redis
@@ -136,121 +137,24 @@ services:
     networks:
       - wiretap-net
 
-  scheduler-12:
-    container_name: wiretap-scheduler-12
+  scheduler:
+    container_name: wiretap-scheduler
     build:
-      context: ./test-apps/laravel-12
+      context: ./test-apps/php
       dockerfile: Dockerfile
     command: bash -c "while true; do php artisan schedule:run --no-interaction; sleep 60; done"
     volumes:
-      - ./test-apps/laravel-12:/var/www/html
+      - ./test-apps/php:/var/www/html
       - ./php:/var/www/packages/wiretap
     environment:
       - APP_ENV=local
       - DB_CONNECTION=mysql
       - DB_HOST=mysql
-      - DB_DATABASE=laravel12
+      - DB_DATABASE=laravel
       - DB_USERNAME=root
       - DB_PASSWORD=secret
       - REDIS_HOST=redis
       - REDIS_DB=2
-      - QUEUE_CONNECTION=redis
-      - WIRETAP_ENABLED=true
-      - WIRETAP_DRIVER=${WIRETAP_DRIVER:-http}
-      - WIRETAP_URL=http://wiretap-go:9090/ingest
-    depends_on:
-      - mysql
-      - redis
-      - wiretap
-    networks:
-      - wiretap-net
-
-  # === Laravel 13 ===
-
-  laravel-13:
-    container_name: wiretap-laravel-13
-    build:
-      context: ./test-apps/laravel-13
-      dockerfile: Dockerfile
-    ports:
-      - "8013:8000"
-    volumes:
-      - ./test-apps/laravel-13:/var/www/html
-      - ./php:/var/www/packages/wiretap
-    environment:
-      - APP_ENV=local
-      - APP_DEBUG=true
-      - DB_CONNECTION=mysql
-      - DB_HOST=mysql
-      - DB_DATABASE=laravel13
-      - DB_USERNAME=root
-      - DB_PASSWORD=secret
-      - REDIS_HOST=redis
-      - REDIS_DB=3
-      - CACHE_DRIVER=redis
-      - QUEUE_CONNECTION=redis
-      - MAIL_MAILER=smtp
-      - MAIL_HOST=wiretap-go
-      - MAIL_PORT=1025
-      - MAIL_ENCRYPTION=null
-      - WIRETAP_ENABLED=true
-      - WIRETAP_DRIVER=${WIRETAP_DRIVER:-http}
-      - WIRETAP_URL=http://wiretap-go:9090/ingest
-      - BROADCAST_DRIVER=redis
-    depends_on:
-      - mysql
-      - redis
-      - wiretap
-    networks:
-      - wiretap-net
-
-  worker-13:
-    container_name: wiretap-worker-13
-    build:
-      context: ./test-apps/laravel-13
-      dockerfile: Dockerfile
-    command: php artisan queue:work redis --tries=3
-    volumes:
-      - ./test-apps/laravel-13:/var/www/html
-      - ./php:/var/www/packages/wiretap
-    environment:
-      - APP_ENV=local
-      - DB_CONNECTION=mysql
-      - DB_HOST=mysql
-      - DB_DATABASE=laravel13
-      - DB_USERNAME=root
-      - DB_PASSWORD=secret
-      - REDIS_HOST=redis
-      - REDIS_DB=3
-      - QUEUE_CONNECTION=redis
-      - WIRETAP_ENABLED=true
-      - WIRETAP_DRIVER=${WIRETAP_DRIVER:-http}
-      - WIRETAP_URL=http://wiretap-go:9090/ingest
-    depends_on:
-      - mysql
-      - redis
-      - wiretap
-    networks:
-      - wiretap-net
-
-  scheduler-13:
-    container_name: wiretap-scheduler-13
-    build:
-      context: ./test-apps/laravel-13
-      dockerfile: Dockerfile
-    command: bash -c "while true; do php artisan schedule:run --no-interaction; sleep 60; done"
-    volumes:
-      - ./test-apps/laravel-13:/var/www/html
-      - ./php:/var/www/packages/wiretap
-    environment:
-      - APP_ENV=local
-      - DB_CONNECTION=mysql
-      - DB_HOST=mysql
-      - DB_DATABASE=laravel13
-      - DB_USERNAME=root
-      - DB_PASSWORD=secret
-      - REDIS_HOST=redis
-      - REDIS_DB=3
       - QUEUE_CONNECTION=redis
       - WIRETAP_ENABLED=true
       - WIRETAP_DRIVER=${WIRETAP_DRIVER:-http}
