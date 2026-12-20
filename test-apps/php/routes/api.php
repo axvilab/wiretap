@@ -133,6 +133,18 @@ Route::post('/mail-demo', function () {
     return response()->json(['sent' => true]);
 });
 
+// Through the SMTP mailer, for Wiretap's SMTP port: recipients, a hidden one and an attachment
+Route::post('/mail-attachment', function () {
+    Mail::mailer('smtp')->raw('Your invoice is attached.', function ($msg) {
+        $msg->to('customer@example.com')
+            ->cc('accounts@example.com')
+            ->bcc('audit@example.com')
+            ->subject('Wiretap e2e invoice')
+            ->attachData("id,total\n1,42\n", 'invoice.csv', ['mime' => 'text/csv']);
+    });
+    return response()->json(['sent' => true]);
+});
+
 // === Notification ===
 Route::post('/notification-demo', function () {
     Notification::route('mail', 'admin@example.com')

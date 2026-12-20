@@ -110,6 +110,11 @@ jobs:
       CACHE_STORE: array
       SESSION_DRIVER: array
       MAIL_MAILER: log
+      # The SMTP mailer of /api/mail-attachment sends to Wiretap's SMTP port
+      MAIL_HOST: 127.0.0.1
+      MAIL_PORT: "1025"
+      MAIL_USERNAME: ci
+      MAIL_PASSWORD: ci
       BROADCAST_CONNECTION: log
       WIRETAP_ENABLED: "true"
       WIRETAP_DRIVER: http
@@ -132,7 +137,7 @@ jobs:
           cache-to: type=gha,mode=max,scope=wiretap-rs
       - name: Start Wiretap
         run: |
-          docker run -d --name wiretap -p 8080:8080 -p 9090:9090 \
+          docker run -d --name wiretap -p 8080:8080 -p 9090:9090 -p 1025:1025 \
             -e APP_URL=http://127.0.0.1:8080 \
             -e WIRETAP_PASSWORD -e WIRETAP_INGEST_KEY \
             wiretap-rs:ci
@@ -163,6 +168,7 @@ jobs:
           curl -sS -o /dev/null -w "%{http_code}\n" -H "Accept: application/json" http://127.0.0.1:8000/api/error
           curl -sS -o /dev/null -w "%{http_code}\n" http://127.0.0.1:8000/api/teapot
           curl -fsS http://127.0.0.1:8000/api/sync-job
+          curl -fsS -X POST http://127.0.0.1:8000/api/mail-attachment
           curl -fsS -X POST http://127.0.0.1:8000/api/secrets \
             -H "Authorization: Bearer e2e-bearer-token" -H "Cookie: laravel_session=e2e-cookie" -H "X-Api-Key: e2e-api-key" \
             -d "email=a@example.com&password=e2e-body-password&api_token=e2e-body-token"
