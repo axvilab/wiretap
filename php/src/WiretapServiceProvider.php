@@ -99,7 +99,7 @@ class WiretapServiceProvider extends ServiceProvider
         }
 
         DB::listen(function (QueryExecuted $query) {
-            if (Wiretap::$rid === '') {
+            if (! Wiretap::active()) {
                 return;
             }
             if (Wiretap::shouldIgnore('queries', $query->sql)) {
@@ -122,7 +122,7 @@ class WiretapServiceProvider extends ServiceProvider
 
         $this->app->make(\Illuminate\Contracts\Debug\ExceptionHandler::class)
             ->reportable(function (\Throwable $e) {
-                if (Wiretap::$rid === '') {
+                if (! Wiretap::active()) {
                     return;
                 }
                 if (Wiretap::shouldIgnore('exceptions', get_class($e))) {
@@ -148,8 +148,7 @@ class WiretapServiceProvider extends ServiceProvider
             if (Wiretap::shouldIgnore('jobs', $event->job->resolveName())) {
                 return;
             }
-            // Each job gets its own rid
-            Wiretap::start();
+            Wiretap::start('job');
 
             $jobData = [
                 'job_uuid' => $event->job->uuid(),
@@ -188,7 +187,7 @@ class WiretapServiceProvider extends ServiceProvider
                 'queue' => $event->job->getQueue(),
             ]);
             // Flush job trace as type=job
-            Wiretap::flushAs('job');
+            Wiretap::finish();
         });
 
         Queue::failing(function (JobFailed $event) {
@@ -199,11 +198,11 @@ class WiretapServiceProvider extends ServiceProvider
                 'queue' => $event->job->getQueue(),
                 'error' => $event->exception->getMessage(),
             ]);
-            Wiretap::flushAs('job');
+            Wiretap::finish();
         });
 
         Event::listen(JobQueued::class, function (JobQueued $event) {
-            if (Wiretap::$rid === '') {
+            if (! Wiretap::active()) {
                 return;
             }
             $job = $event->job;
@@ -237,25 +236,25 @@ class WiretapServiceProvider extends ServiceProvider
         }
 
         Event::listen(CacheHit::class, function (CacheHit $event) {
-            if (Wiretap::$rid === '') return;
+            if (! Wiretap::active()) return;
             if (Wiretap::shouldIgnore('cache', $event->key)) return;
             Wiretap::send('cache', ['key' => $event->key, 'hit' => true]);
         });
 
         Event::listen(CacheMissed::class, function (CacheMissed $event) {
-            if (Wiretap::$rid === '') return;
+            if (! Wiretap::active()) return;
             if (Wiretap::shouldIgnore('cache', $event->key)) return;
             Wiretap::send('cache', ['key' => $event->key, 'hit' => false]);
         });
 
         Event::listen(KeyWritten::class, function (KeyWritten $event) {
-            if (Wiretap::$rid === '') return;
+            if (! Wiretap::active()) return;
             if (Wiretap::shouldIgnore('cache', $event->key)) return;
             Wiretap::send('cache.write', ['key' => $event->key, 'ttl' => $event->seconds]);
         });
 
         Event::listen(KeyForgotten::class, function (KeyForgotten $event) {
-            if (Wiretap::$rid === '') return;
+            if (! Wiretap::active()) return;
             if (Wiretap::shouldIgnore('cache', $event->key)) return;
             Wiretap::send('cache.forget', ['key' => $event->key]);
         });
@@ -268,7 +267,7 @@ class WiretapServiceProvider extends ServiceProvider
         }
 
         Event::listen(MessageSending::class, function (MessageSending $event) {
-            if (Wiretap::$rid === '') return;
+            if (! Wiretap::active()) return;
             $msg = $event->message;
             Wiretap::send('mail.sending', [
                 'to' => array_map(fn ($a) => $a->getAddress(), $msg->getTo()),
@@ -277,7 +276,7 @@ class WiretapServiceProvider extends ServiceProvider
         });
 
         Event::listen(MessageSent::class, function (MessageSent $event) {
-            if (Wiretap::$rid === '') return;
+            if (! Wiretap::active()) return;
             $msg = $event->message;
 
             $mailable = $event->data['__laravel_notification'] ?? null;
@@ -338,7 +337,7 @@ class WiretapServiceProvider extends ServiceProvider
         }
 
         Event::listen(NotificationSending::class, function (NotificationSending $event) {
-            if (Wiretap::$rid === '') return;
+            if (! Wiretap::active()) return;
             if (Wiretap::shouldIgnore('notifications', get_class($event->notification))) return;
             Wiretap::send('notification.sending', [
                 'channel' => $event->channel,
@@ -348,7 +347,7 @@ class WiretapServiceProvider extends ServiceProvider
         });
 
         Event::listen(NotificationSent::class, function (NotificationSent $event) {
-            if (Wiretap::$rid === '') return;
+            if (! Wiretap::active()) return;
             if (Wiretap::shouldIgnore('notifications', get_class($event->notification))) return;
 
             $data = [
@@ -382,7 +381,7 @@ class WiretapServiceProvider extends ServiceProvider
 
         try {
             Http::globalRequestMiddleware(function ($request) {
-                if (Wiretap::$rid !== '') {
+                if (Wiretap::active()) {
                     $url = (string) $request->getUri();
                     if (Wiretap::shouldIgnore('http_client', $url)) {
                         return $request;
@@ -413,7 +412,7 @@ class WiretapServiceProvider extends ServiceProvider
             });
 
             Http::globalResponseMiddleware(function ($response) use ($maxResponseSize, $binaryTypes) {
-                if (Wiretap::$rid !== '') {
+                if (Wiretap::active()) {
                     $data = [
                         'status' => $response->getStatusCode(),
                     ];
@@ -469,17 +468,17 @@ class WiretapServiceProvider extends ServiceProvider
         }
 
         Event::listen(TransactionBeginning::class, function (TransactionBeginning $event) {
-            if (Wiretap::$rid === '') return;
+            if (! Wiretap::active()) return;
             Wiretap::send('transaction', ['action' => 'begin', 'connection' => $event->connectionName]);
         });
 
         Event::listen(TransactionCommitted::class, function (TransactionCommitted $event) {
-            if (Wiretap::$rid === '') return;
+            if (! Wiretap::active()) return;
             Wiretap::send('transaction', ['action' => 'commit', 'connection' => $event->connectionName]);
         });
 
         Event::listen(TransactionRolledBack::class, function (TransactionRolledBack $event) {
-            if (Wiretap::$rid === '') return;
+            if (! Wiretap::active()) return;
             Wiretap::send('transaction', ['action' => 'rollback', 'connection' => $event->connectionName]);
         });
     }
@@ -491,7 +490,7 @@ class WiretapServiceProvider extends ServiceProvider
         }
 
         Event::listen(\Illuminate\Auth\Events\Login::class, function ($event) {
-            if (Wiretap::$rid === '') return;
+            if (! Wiretap::active()) return;
             Wiretap::send('auth.login', [
                 'user_id' => $event->user->getAuthIdentifier(),
                 'guard' => $event->guard ?? 'web',
@@ -499,7 +498,7 @@ class WiretapServiceProvider extends ServiceProvider
         });
 
         Event::listen(\Illuminate\Auth\Events\Logout::class, function ($event) {
-            if (Wiretap::$rid === '') return;
+            if (! Wiretap::active()) return;
             Wiretap::send('auth.logout', [
                 'user_id' => $event->user?->getAuthIdentifier(),
                 'guard' => $event->guard ?? 'web',
@@ -507,7 +506,7 @@ class WiretapServiceProvider extends ServiceProvider
         });
 
         Event::listen(\Illuminate\Auth\Events\Failed::class, function ($event) {
-            if (Wiretap::$rid === '') return;
+            if (! Wiretap::active()) return;
             Wiretap::send('auth.failed', [
                 'guard' => $event->guard ?? 'web',
                 'credentials' => array_keys($event->credentials ?? []),
@@ -525,7 +524,7 @@ class WiretapServiceProvider extends ServiceProvider
             if (Wiretap::shouldIgnore('commands', $event->command ?? '')) {
                 return;
             }
-            Wiretap::start();
+            Wiretap::start('command');
             Wiretap::send('command.start', [
                 'command' => $event->command,
                 'input' => (string) $event->input,
@@ -533,12 +532,12 @@ class WiretapServiceProvider extends ServiceProvider
         });
 
         Event::listen(\Illuminate\Console\Events\CommandFinished::class, function ($event) {
-            if (Wiretap::$rid === '') return;
+            if (! Wiretap::active()) return;
             Wiretap::send('command.end', [
                 'command' => $event->command,
                 'exit_code' => $event->exitCode,
             ]);
-            Wiretap::flushAs('command');
+            Wiretap::finish();
         });
     }
 
@@ -551,7 +550,7 @@ class WiretapServiceProvider extends ServiceProvider
         Event::listen(\Illuminate\Console\Events\ScheduledTaskStarting::class, function ($event) {
             $command = $event->task->command ?? $event->task->description;
             if (Wiretap::shouldIgnore('schedule', $command)) return;
-            Wiretap::start();
+            Wiretap::start('schedule');
             Wiretap::send('schedule.start', [
                 'expression' => $event->task->expression,
                 'command' => $command,
@@ -559,22 +558,22 @@ class WiretapServiceProvider extends ServiceProvider
         });
 
         Event::listen(\Illuminate\Console\Events\ScheduledTaskFinished::class, function ($event) {
-            if (Wiretap::$rid === '') return;
+            if (! Wiretap::active()) return;
             Wiretap::send('schedule.end', [
                 'expression' => $event->task->expression,
                 'command' => $event->task->command ?? $event->task->description,
             ]);
-            Wiretap::flushAs('schedule');
+            Wiretap::finish();
         });
 
         if (class_exists(\Illuminate\Console\Events\ScheduledTaskFailed::class)) {
             Event::listen(\Illuminate\Console\Events\ScheduledTaskFailed::class, function ($event) {
-                if (Wiretap::$rid === '') return;
+                if (! Wiretap::active()) return;
                 Wiretap::send('schedule.failed', [
                     'expression' => $event->task->expression,
                     'error' => $event->exception->getMessage(),
                 ]);
-                Wiretap::flushAs('schedule');
+                Wiretap::finish();
             });
         }
     }
@@ -590,7 +589,7 @@ class WiretapServiceProvider extends ServiceProvider
         }
 
         Event::listen(\Illuminate\Auth\Events\GateEvaluated::class, function ($event) {
-            if (Wiretap::$rid === '') return;
+            if (! Wiretap::active()) return;
             if (Wiretap::shouldIgnore('gate', $event->ability)) return;
             Wiretap::send('gate', [
                 'ability' => $event->ability,
@@ -611,7 +610,7 @@ class WiretapServiceProvider extends ServiceProvider
         }
 
         $originalHandler = \Symfony\Component\VarDumper\VarDumper::setHandler(function ($var) use (&$originalHandler) {
-            if (Wiretap::$rid !== '') {
+            if (Wiretap::active()) {
                 $trace = debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 5);
                 $caller = $trace[1] ?? $trace[0];
                 Wiretap::send('dump', [
@@ -636,7 +635,7 @@ class WiretapServiceProvider extends ServiceProvider
         // Hook into exception rendering to catch ValidationException
         $this->app->make(\Illuminate\Contracts\Debug\ExceptionHandler::class)
             ->renderable(function (\Illuminate\Validation\ValidationException $e) {
-                if (Wiretap::$rid !== '') {
+                if (Wiretap::active()) {
                     Wiretap::send('validation', [
                         'errors' => $e->errors(),
                         'rules' => [],
@@ -653,7 +652,7 @@ class WiretapServiceProvider extends ServiceProvider
         }
 
         Event::listen('*', function (string $eventName, array $data) {
-            if (Wiretap::$rid === '') return;
+            if (! Wiretap::active()) return;
 
             $event = $data[0] ?? null;
             if (! is_object($event)) return;
@@ -692,7 +691,7 @@ class WiretapServiceProvider extends ServiceProvider
         }
 
         Event::listen(\Illuminate\Log\Events\MessageLogged::class, function ($event) {
-            if (Wiretap::$rid === '') return;
+            if (! Wiretap::active()) return;
 
             // Don't capture our own warnings
             if (str_starts_with($event->message, '[Wiretap]')) return;
@@ -722,7 +721,7 @@ class WiretapServiceProvider extends ServiceProvider
         $events = ['eloquent.created: *', 'eloquent.updated: *', 'eloquent.deleted: *'];
         foreach ($events as $pattern) {
             Event::listen($pattern, function (string $eventName, array $data) {
-                if (Wiretap::$rid === '') return;
+                if (! Wiretap::active()) return;
 
                 $model = $data[0] ?? null;
                 if (! is_object($model)) return;
@@ -750,7 +749,7 @@ class WiretapServiceProvider extends ServiceProvider
         }
 
         $this->app['view']->composer('*', function ($view) {
-            if (Wiretap::$rid === '') return;
+            if (! Wiretap::active()) return;
 
             $name = $view->getName();
 

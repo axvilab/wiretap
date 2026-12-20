@@ -53,16 +53,18 @@ class WiretapMiddleware
 
     public function terminate(Request $request, Response $response): void
     {
-        if (Wiretap::$rid === '') {
+        $frame = Wiretap::current();
+        if ($frame === null) {
             return;
         }
 
+        $frame->status = $response->getStatusCode();
         Wiretap::send('request.end', [
             'status' => $response->getStatusCode(),
-            'duration_ms' => round((microtime(true) - Wiretap::$startTime) * 1000, 2),
+            'duration_ms' => round((microtime(true) - $frame->startedAt) * 1000, 2),
             'memory_mb' => round(memory_get_usage(true) / 1024 / 1024, 2),
         ]);
 
-        Wiretap::flush();
+        Wiretap::finish();
     }
 }

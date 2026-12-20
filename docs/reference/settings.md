@@ -34,6 +34,7 @@ In the application's `.env`:
 | `WIRETAP_URL` | `http://localhost:9090/ingest` | the server |
 | `WIRETAP_INGEST_KEY` | none | the server's key |
 | `WIRETAP_DRIVER` | `http` | how data is sent: `http` or `redis` |
+| `WIRETAP_FORMAT` | `2` | `2` sends traces and spans with W3C trace ids; `1` is for a server that reads only the older format |
 | `WIRETAP_TIMEOUT_MS` | `50` | the longest it waits for the server, in milliseconds |
 | `WIRETAP_MAX_PAYLOAD_BYTES` | `52428800` | more than this is dropped |
 | `WIRETAP_REDIS_CONNECTION` | `default` | the connection of `config/database.php` |

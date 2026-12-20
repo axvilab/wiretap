@@ -49,6 +49,17 @@ traffic:
 php-test:
 	docker compose exec app composer test --working-dir=/var/www/packages/wiretap
 
+# === PHP package tests in a throwaway container (no PHP on the host) ===
+PHP_IMAGE ?= composer:2
+PHP_RUN = docker run --rm -u $$(id -u):$$(id -g) -e HOME=/tmp -e COMPOSER_HOME=/tmp/composer \
+	-v $(CURDIR):/repo -v wiretap-composer-cache:/tmp/composer/cache $(PHP_IMAGE)
+
+package-test:
+	$(PHP_RUN) sh -c 'cd /repo/php && composer update -q --no-interaction && vendor/bin/phpunit'
+
+compat-test:
+	$(PHP_RUN) sh -c 'cd /repo/tests/compatibility && composer update -q --no-interaction && vendor/bin/phpunit'
+
 test-all:
 	$(MAKE) go-test
 	$(MAKE) php-test
@@ -58,4 +69,4 @@ release:
 	docker compose exec frontend npm run build
 	docker build -t ghcr.io/axvilab/wiretap ./go-server
 
-.PHONY: up down logs logs-wiretap logs-frontend go-test go-build go-sh ui-build ui-sh app-setup app-sh traffic php-test test-all release
+.PHONY: package-test compat-test up down logs logs-wiretap logs-frontend go-test go-build go-sh ui-build ui-sh app-setup app-sh traffic php-test test-all release

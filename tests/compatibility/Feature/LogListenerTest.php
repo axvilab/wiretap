@@ -26,7 +26,7 @@ class LogListenerTest extends TestCase
 
         Log::info('Order created successfully');
 
-        $logEvents = array_filter(Wiretap::$buffer, fn ($e) => $e['type'] === 'log');
+        $logEvents = array_filter(Wiretap::events(), fn ($e) => $e['type'] === 'log');
         $this->assertNotEmpty($logEvents, 'Expected a log event in the buffer');
 
         $logEvent = array_values($logEvents)[0];
@@ -40,7 +40,7 @@ class LogListenerTest extends TestCase
 
         Log::warning('Disk usage high');
 
-        $logEvents = array_filter(Wiretap::$buffer, fn ($e) => $e['type'] === 'log');
+        $logEvents = array_filter(Wiretap::events(), fn ($e) => $e['type'] === 'log');
         $logEvent = array_values($logEvents)[0];
 
         $this->assertEquals('warning', $logEvent['data']['level']);
@@ -53,7 +53,7 @@ class LogListenerTest extends TestCase
 
         Log::error('Payment failed', ['order_id' => 123, 'reason' => 'insufficient_funds']);
 
-        $logEvents = array_filter(Wiretap::$buffer, fn ($e) => $e['type'] === 'log');
+        $logEvents = array_filter(Wiretap::events(), fn ($e) => $e['type'] === 'log');
         $logEvent = array_values($logEvents)[0];
 
         $this->assertEquals('error', $logEvent['data']['level']);
@@ -67,7 +67,7 @@ class LogListenerTest extends TestCase
         // rid is empty after reset — no events should be buffered
         Log::info('This should not be captured');
 
-        $this->assertEmpty(Wiretap::$buffer);
+        $this->assertEmpty(Wiretap::events());
     }
 
     public function test_wiretap_prefixed_log_messages_are_ignored(): void
@@ -76,7 +76,7 @@ class LogListenerTest extends TestCase
 
         Log::warning('[Wiretap] Failed to send payload to ingest endpoint');
 
-        $logEvents = array_filter(Wiretap::$buffer, fn ($e) => $e['type'] === 'log');
+        $logEvents = array_filter(Wiretap::events(), fn ($e) => $e['type'] === 'log');
         $this->assertEmpty($logEvents, 'Wiretap-prefixed log messages should be ignored');
     }
 
@@ -88,7 +88,7 @@ class LogListenerTest extends TestCase
         Log::info('Legitimate app log message');
         Log::info('[Wiretap] Retry failed');
 
-        $logEvents = array_filter(Wiretap::$buffer, fn ($e) => $e['type'] === 'log');
+        $logEvents = array_filter(Wiretap::events(), fn ($e) => $e['type'] === 'log');
         $this->assertCount(1, $logEvents, 'Only non-Wiretap messages should be in buffer');
 
         $logEvent = array_values($logEvents)[0];
@@ -103,7 +103,7 @@ class LogListenerTest extends TestCase
         Log::debug('Second message');
         Log::error('Third message');
 
-        $logEvents = array_filter(Wiretap::$buffer, fn ($e) => $e['type'] === 'log');
+        $logEvents = array_filter(Wiretap::events(), fn ($e) => $e['type'] === 'log');
         $this->assertCount(3, $logEvents);
     }
 

@@ -7,6 +7,9 @@ return [
 
     'ingest_key' => env('WIRETAP_INGEST_KEY', ''),
 
+    // What is sent: 2 is traces and spans with W3C trace ids; 1 is the format of older servers.
+    'format' => (int) env('WIRETAP_FORMAT', 2),
+
     // Max payload size in bytes before gzip (default 50MB). Oversized payloads are dropped.
     'max_payload_bytes' => env('WIRETAP_MAX_PAYLOAD_BYTES', 50 * 1024 * 1024),
 

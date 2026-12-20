@@ -45,7 +45,7 @@ class ListenersTest extends TestCase
         Wiretap::start();
         DB::select('SELECT 1 as test');
 
-        $events = array_filter(Wiretap::$buffer, fn ($e) => $e['type'] === 'query');
+        $events = array_filter(Wiretap::events(), fn ($e) => $e['type'] === 'query');
         $this->assertNotEmpty($events);
 
         $event = array_values($events)[0];
@@ -58,7 +58,7 @@ class ListenersTest extends TestCase
         Wiretap::start();
         DB::select('SELECT ? as val', [42]);
 
-        $events = array_filter(Wiretap::$buffer, fn ($e) => $e['type'] === 'query');
+        $events = array_filter(Wiretap::events(), fn ($e) => $e['type'] === 'query');
         $event = array_values($events)[0];
 
         $this->assertEquals([42], $event['data']['bindings']);
@@ -67,7 +67,7 @@ class ListenersTest extends TestCase
     public function test_query_not_captured_without_rid(): void
     {
         DB::select('SELECT 1');
-        $this->assertEmpty(Wiretap::$buffer);
+        $this->assertEmpty(Wiretap::events());
     }
 
     // === Cache Listener ===
@@ -77,7 +77,7 @@ class ListenersTest extends TestCase
         Wiretap::start();
         Cache::put('test_key', 'value', 60);
 
-        $events = array_filter(Wiretap::$buffer, fn ($e) => $e['type'] === 'cache.write');
+        $events = array_filter(Wiretap::events(), fn ($e) => $e['type'] === 'cache.write');
         $this->assertNotEmpty($events);
 
         $event = array_values($events)[0];
@@ -90,7 +90,7 @@ class ListenersTest extends TestCase
         Wiretap::start();
         Cache::get('hit_key');
 
-        $events = array_filter(Wiretap::$buffer, fn ($e) => $e['type'] === 'cache');
+        $events = array_filter(Wiretap::events(), fn ($e) => $e['type'] === 'cache');
         $this->assertNotEmpty($events);
 
         $event = array_values($events)[0];
@@ -103,7 +103,7 @@ class ListenersTest extends TestCase
         Wiretap::start();
         Cache::get('nonexistent_key');
 
-        $events = array_filter(Wiretap::$buffer, fn ($e) => $e['type'] === 'cache');
+        $events = array_filter(Wiretap::events(), fn ($e) => $e['type'] === 'cache');
         $this->assertNotEmpty($events);
 
         $event = array_values($events)[0];
@@ -116,7 +116,7 @@ class ListenersTest extends TestCase
         Wiretap::start();
         Cache::forget('forget_key');
 
-        $events = array_filter(Wiretap::$buffer, fn ($e) => $e['type'] === 'cache.forget');
+        $events = array_filter(Wiretap::events(), fn ($e) => $e['type'] === 'cache.forget');
         $this->assertNotEmpty($events);
     }
 
@@ -128,8 +128,8 @@ class ListenersTest extends TestCase
         DB::beginTransaction();
         DB::commit();
 
-        $types = array_column(Wiretap::$buffer, 'type');
-        $transactions = array_filter(Wiretap::$buffer, fn ($e) => $e['type'] === 'transaction');
+        $types = array_column(Wiretap::events(), 'type');
+        $transactions = array_filter(Wiretap::events(), fn ($e) => $e['type'] === 'transaction');
         $actions = array_column(array_values($transactions), 'data');
 
         $this->assertContains('transaction', $types);
@@ -149,7 +149,7 @@ class ListenersTest extends TestCase
         DB::beginTransaction();
         DB::rollBack();
 
-        $transactions = array_filter(Wiretap::$buffer, fn ($e) => $e['type'] === 'transaction');
+        $transactions = array_filter(Wiretap::events(), fn ($e) => $e['type'] === 'transaction');
         $foundRollback = false;
         foreach ($transactions as $t) {
             if ($t['data']['action'] === 'rollback') $foundRollback = true;
@@ -170,7 +170,7 @@ class ListenersTest extends TestCase
         Wiretap::start();
         Gate::allows('test-ability');
 
-        $events = array_filter(Wiretap::$buffer, fn ($e) => $e['type'] === 'gate');
+        $events = array_filter(Wiretap::events(), fn ($e) => $e['type'] === 'gate');
         $this->assertNotEmpty($events);
 
         $event = array_values($events)[0];
@@ -188,7 +188,7 @@ class ListenersTest extends TestCase
         dump('test value');
         ob_end_clean();
 
-        $events = array_filter(Wiretap::$buffer, fn ($e) => $e['type'] === 'dump');
+        $events = array_filter(Wiretap::events(), fn ($e) => $e['type'] === 'dump');
         $this->assertNotEmpty($events);
 
         $event = array_values($events)[0];
@@ -205,7 +205,7 @@ class ListenersTest extends TestCase
 
         $this->assertEquals(['name' => 'John'], $result, 'wiretap() should return the original value');
 
-        $events = array_filter(Wiretap::$buffer, fn ($e) => $e['type'] === 'wiretap');
+        $events = array_filter(Wiretap::events(), fn ($e) => $e['type'] === 'wiretap');
         $this->assertNotEmpty($events);
 
         $event = array_values($events)[0];
@@ -221,7 +221,7 @@ class ListenersTest extends TestCase
 
         wiretap('simple value');
 
-        $events = array_filter(Wiretap::$buffer, fn ($e) => $e['type'] === 'wiretap');
+        $events = array_filter(Wiretap::events(), fn ($e) => $e['type'] === 'wiretap');
         $event = array_values($events)[0];
         $this->assertStringContainsString('simple value', $event['data']['value']);
         $this->assertNull($event['data']['label']);
@@ -229,12 +229,11 @@ class ListenersTest extends TestCase
 
     public function test_wiretap_helper_silent_outside_request(): void
     {
-        Wiretap::$rid = '';
-        Wiretap::$buffer = [];
+        Wiretap::reset();
 
         wiretap('should not send');
 
-        $events = array_filter(Wiretap::$buffer, fn ($e) => $e['type'] === 'wiretap');
+        $events = array_filter(Wiretap::events(), fn ($e) => $e['type'] === 'wiretap');
         $this->assertEmpty($events);
     }
 
@@ -249,8 +248,8 @@ class ListenersTest extends TestCase
         Wiretap::start();
         Http::get('https://example.com/api/test');
 
-        $starts = array_filter(Wiretap::$buffer, fn ($e) => $e['type'] === 'http.out.start');
-        $ends = array_filter(Wiretap::$buffer, fn ($e) => $e['type'] === 'http.out.end');
+        $starts = array_filter(Wiretap::events(), fn ($e) => $e['type'] === 'http.out.start');
+        $ends = array_filter(Wiretap::events(), fn ($e) => $e['type'] === 'http.out.end');
 
         $this->assertNotEmpty($starts);
         $this->assertNotEmpty($ends);
@@ -272,7 +271,7 @@ class ListenersTest extends TestCase
         Wiretap::start();
         Http::get('https://example.com/api/data');
 
-        $ends = array_filter(Wiretap::$buffer, fn ($e) => $e['type'] === 'http.out.end');
+        $ends = array_filter(Wiretap::events(), fn ($e) => $e['type'] === 'http.out.end');
         $end = array_values($ends)[0];
 
         $this->assertArrayHasKey('response_body', $end['data']);
@@ -288,7 +287,7 @@ class ListenersTest extends TestCase
         Wiretap::start();
         Http::post('https://example.com/api/create', ['name' => 'test']);
 
-        $starts = array_filter(Wiretap::$buffer, fn ($e) => $e['type'] === 'http.out.start');
+        $starts = array_filter(Wiretap::events(), fn ($e) => $e['type'] === 'http.out.start');
         $start = array_values($starts)[0];
 
         $this->assertEquals('POST', $start['data']['method']);
@@ -304,7 +303,7 @@ class ListenersTest extends TestCase
         // Trigger auth failed event directly
         event(new \Illuminate\Auth\Events\Failed('web', null, ['email' => 'test@test.com']));
 
-        $events = array_filter(Wiretap::$buffer, fn ($e) => $e['type'] === 'auth.failed');
+        $events = array_filter(Wiretap::events(), fn ($e) => $e['type'] === 'auth.failed');
         $this->assertNotEmpty($events);
 
         $event = array_values($events)[0];
@@ -326,7 +325,7 @@ class ListenersTest extends TestCase
         };
         event(new \Illuminate\Auth\Events\Login('web', $user, false));
 
-        $events = array_filter(Wiretap::$buffer, fn ($e) => $e['type'] === 'auth.login');
+        $events = array_filter(Wiretap::events(), fn ($e) => $e['type'] === 'auth.login');
         $this->assertNotEmpty($events);
 
         $event = array_values($events)[0];
@@ -347,8 +346,8 @@ class ListenersTest extends TestCase
         event(new \Illuminate\Notifications\Events\NotificationSending($notifiable, $notification, 'mail'));
         event(new \Illuminate\Notifications\Events\NotificationSent($notifiable, $notification, 'mail', null));
 
-        $sending = array_filter(Wiretap::$buffer, fn ($e) => $e['type'] === 'notification.sending');
-        $sent = array_filter(Wiretap::$buffer, fn ($e) => $e['type'] === 'notification.sent');
+        $sending = array_filter(Wiretap::events(), fn ($e) => $e['type'] === 'notification.sending');
+        $sent = array_filter(Wiretap::events(), fn ($e) => $e['type'] === 'notification.sent');
 
         $this->assertNotEmpty($sending);
         $this->assertNotEmpty($sent);
@@ -365,7 +364,7 @@ class ListenersTest extends TestCase
         $broadcastEvent = new TestBroadcastEvent();
         event($broadcastEvent);
 
-        $events = array_filter(Wiretap::$buffer, fn ($e) => $e['type'] === 'broadcast');
+        $events = array_filter(Wiretap::events(), fn ($e) => $e['type'] === 'broadcast');
         $this->assertNotEmpty($events);
 
         $event = array_values($events)[0];
@@ -403,7 +402,7 @@ class ListenersTest extends TestCase
             // ignore
         }
 
-        $events = array_filter(Wiretap::$buffer, fn ($e) => $e['type'] === 'exception');
+        $events = array_filter(Wiretap::events(), fn ($e) => $e['type'] === 'exception');
         $this->assertNotEmpty($events);
 
         $event = array_values($events)[0];
@@ -427,7 +426,7 @@ class ListenersTest extends TestCase
 
         event(new \Illuminate\Queue\Events\JobProcessing('sync', $queueJob));
 
-        $events = array_filter(Wiretap::$buffer, fn ($e) => $e['type'] === 'job.start');
+        $events = array_filter(Wiretap::events(), fn ($e) => $e['type'] === 'job.start');
         $this->assertNotEmpty($events);
 
         $event = array_values($events)[0];
@@ -454,7 +453,7 @@ class ListenersTest extends TestCase
 
         event(new \Illuminate\Mail\Events\MessageSending($message));
 
-        $events = array_filter(Wiretap::$buffer, fn ($e) => $e['type'] === 'mail.sending');
+        $events = array_filter(Wiretap::events(), fn ($e) => $e['type'] === 'mail.sending');
         $this->assertNotEmpty($events);
 
         $event = array_values($events)[0];
@@ -475,9 +474,9 @@ class ListenersTest extends TestCase
         ));
 
         // Should have started a trace
-        $this->assertNotEmpty(Wiretap::$rid);
+        $this->assertTrue(Wiretap::active());
 
-        $events = array_filter(Wiretap::$buffer, fn ($e) => $e['type'] === 'command.start');
+        $events = array_filter(Wiretap::events(), fn ($e) => $e['type'] === 'command.start');
         $this->assertNotEmpty($events);
 
         $event = array_values($events)[0];
@@ -496,8 +495,8 @@ class ListenersTest extends TestCase
         ));
 
         // Should not have started a trace
-        $this->assertEmpty(Wiretap::$rid);
-        $this->assertEmpty(Wiretap::$buffer);
+        $this->assertFalse(Wiretap::active());
+        $this->assertEmpty(Wiretap::events());
     }
 
     // === Ignore patterns for new types ===
@@ -641,7 +640,7 @@ class ListenersTest extends TestCase
 
         Log::error('Payment failed', ['order_id' => 123, 'reason' => 'declined']);
 
-        $events = array_filter(Wiretap::$buffer, fn ($e) => $e['type'] === 'log');
+        $events = array_filter(Wiretap::events(), fn ($e) => $e['type'] === 'log');
         $event = array_values($events)[0];
 
         $this->assertEquals(['order_id', 'reason'], $event['data']['context']);
@@ -654,7 +653,7 @@ class ListenersTest extends TestCase
 
         Log::error('Payment failed', ['order_id' => 123]);
 
-        $events = array_filter(Wiretap::$buffer, fn ($e) => $e['type'] === 'log');
+        $events = array_filter(Wiretap::events(), fn ($e) => $e['type'] === 'log');
         $event = array_values($events)[0];
 
         $this->assertEmpty($event['data']['context']);
@@ -667,7 +666,7 @@ class ListenersTest extends TestCase
 
         Log::error('Payment failed', ['order_id' => 123, 'reason' => 'declined', 'amount' => 99]);
 
-        $events = array_filter(Wiretap::$buffer, fn ($e) => $e['type'] === 'log');
+        $events = array_filter(Wiretap::events(), fn ($e) => $e['type'] === 'log');
         $event = array_values($events)[0];
 
         $this->assertEquals(['order_id' => 123], $event['data']['context']);
@@ -740,7 +739,7 @@ class ListenersTest extends TestCase
         DB::beginTransaction();
         DB::commit();
 
-        $types = array_unique(array_column(Wiretap::$buffer, 'type'));
+        $types = array_unique(array_column(Wiretap::events(), 'type'));
 
         $this->assertContains('query', $types);
         $this->assertContains('cache.write', $types);

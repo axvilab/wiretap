@@ -6,180 +6,191 @@ use Axvi\Wiretap\Contracts\DriverInterface;
 
 class Wiretap
 {
-    public static string $rid = '';
-    public static array $buffer = [];
-    public static float $startTime = 0;
-    public static float $startMemory = 0;
+    /** The request, job, command or task being recorded. */
+    protected static ?Frame $frame = null;
 
-    public static function start(): void
+    /**
+     * Starts recording a request, job, command or scheduled task.
+     */
+    public static function start(string $kind = 'request'): Frame
     {
-        static::$rid = uniqid('r_', true);
-        static::$buffer = [];
-        static::$startTime = microtime(true);
-        static::$startMemory = memory_get_usage(true);
+        $ids = TraceContext::fresh();
+
+        return static::$frame = new Frame(
+            kind: $kind,
+            traceId: $ids->traceId,
+            spanId: $ids->spanId,
+            parentSpanId: null,
+            startedAt: microtime(true),
+            startMemory: memory_get_usage(true),
+        );
+    }
+
+    public static function active(): bool
+    {
+        return static::$frame !== null;
+    }
+
+    public static function current(): ?Frame
+    {
+        return static::$frame;
+    }
+
+    /**
+     * The events recorded so far in the current frame.
+     */
+    public static function events(): array
+    {
+        return static::$frame?->events ?? [];
     }
 
     public static function send(string $type, array $data): void
     {
-        if (static::$rid === '') {
+        $frame = static::$frame;
+        if ($frame === null) {
             return;
         }
 
-        static::$buffer[] = [
+        $frame->events[] = [
             'type' => $type,
-            'ts' => microtime(true) - static::$startTime,
+            'ts' => microtime(true) - $frame->startedAt,
             'data' => $data,
         ];
     }
 
-    public static function flush(): void
+    /**
+     * Ends the current frame and sends it.
+     */
+    public static function finish(): void
     {
-        static::flushAs('request');
-    }
-
-    public static function flushAs(string $type): void
-    {
-        if (static::$rid === '' || empty(static::$buffer)) {
-            static::reset();
+        $frame = static::$frame;
+        static::$frame = null;
+        if ($frame === null) {
             return;
         }
 
-        $meta = match ($type) {
-            'request' => static::buildRequestMeta(),
-            'job' => static::buildJobMeta(),
-            'command' => static::buildCommandMeta(),
-            'schedule' => static::buildScheduleMeta(),
-            default => static::buildGenericMeta(),
+        $meta = match ($frame->kind) {
+            'request' => static::buildRequestMeta($frame),
+            'job' => static::buildJobMeta($frame),
+            'command' => static::buildCommandMeta($frame),
+            'schedule' => static::buildScheduleMeta($frame),
+            default => static::buildGenericMeta($frame),
         };
 
-        $payload = [
-            'v' => 1,
-            'pid' => getmypid(),
-            'rid' => static::$rid,
-            'ts_start' => static::$startTime,
-            'ts_end' => microtime(true),
-            'type' => $type,
-            'meta' => $meta,
-            'events' => static::$buffer,
-        ];
+        $payload = (int) config('wiretap.format', 2) === 1
+            ? Payload::v1($frame, $meta)
+            : Payload::v2($frame, $meta, (string) config('app.name', 'laravel'));
 
         try {
             $encoded = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
             $maxSize = config('wiretap.max_payload_bytes', 50 * 1024 * 1024);
             if (strlen($encoded) > $maxSize) {
-                // Drop oversized payload silently — log if possible
                 error_log("[Wiretap] payload too large (" . strlen($encoded) . " bytes), skipping");
-                static::reset();
                 return;
             }
-            $driver = app(DriverInterface::class);
-            $driver->send($encoded);
+            app(DriverInterface::class)->send($encoded);
         } catch (\Throwable) {
-            // silently fail — never break the app
+            // never break the app
         }
-
-        static::reset();
     }
 
     public static function reset(): void
     {
-        static::$rid = '';
-        static::$buffer = [];
-        static::$startTime = 0;
-        static::$startMemory = 0;
+        static::$frame = null;
     }
 
-    protected static function buildRequestMeta(): array
+    protected static function duration(Frame $frame): float
+    {
+        return round((microtime(true) - $frame->startedAt) * 1000, 2);
+    }
+
+    protected static function memory(Frame $frame): float
+    {
+        return round((memory_get_usage(true) - $frame->startMemory) / 1024 / 1024, 2);
+    }
+
+    protected static function buildRequestMeta(Frame $frame): array
     {
         $request = request();
+        $route = $request->route();
 
         $meta = [
             'method' => $request->method(),
             'uri' => $request->path(),
-            'status' => http_response_code() ?: 200,
-            'duration_ms' => round((microtime(true) - static::$startTime) * 1000, 2),
-            'memory_mb' => round((memory_get_usage(true) - static::$startMemory) / 1024 / 1024, 2),
+            'status' => $frame->status ?? 200,
+            'duration_ms' => static::duration($frame),
+            'memory_mb' => static::memory($frame),
             'ip' => $request->ip(),
         ];
 
-        // Store request body in meta for replay
-        $input = $request->all();
-        if (! empty($input)) {
-            $filtered = static::filterData('requests', static::maskSensitive($input), 'body');
-            if ($filtered !== null) {
-                $meta['request_body'] = json_encode($filtered);
+        if ($route instanceof \Illuminate\Routing\Route) {
+            $meta['route'] = $route->uri();
+            if ($route->getName() !== null) {
+                $meta['route_name'] = $route->getName();
             }
         }
 
         return $meta;
     }
 
-    protected static function buildJobMeta(): array
+    protected static function buildJobMeta(Frame $frame): array
     {
-        // Extract job info from buffer events
-        $jobClass = '';
-        $jobUuid = '';
-        $queue = '';
-        $status = 'completed';
+        $start = $frame->first('job.start');
+        $end = $frame->last('job.end');
 
-        foreach (static::$buffer as $event) {
-            if ($event['type'] === 'job.start') {
-                $jobClass = $event['data']['job_class'] ?? '';
-                $jobUuid = $event['data']['job_uuid'] ?? '';
-                $queue = $event['data']['queue'] ?? '';
-            }
-            if ($event['type'] === 'job.end') {
-                $status = $event['data']['status'] ?? 'completed';
-            }
+        $meta = [
+            'job_class' => $start['job_class'] ?? '',
+            'job_uuid' => $start['job_uuid'] ?? '',
+            'queue' => $start['queue'] ?? '',
+            'status' => $end['status'] ?? 'completed',
+            'duration_ms' => static::duration($frame),
+            'memory_mb' => static::memory($frame),
+        ];
+        if (isset($start['job_payload'])) {
+            $meta['job_payload'] = $start['job_payload'];
+        }
+        if (isset($end['error'])) {
+            $meta['error'] = $end['error'];
         }
 
+        return $meta;
+    }
+
+    protected static function buildCommandMeta(Frame $frame): array
+    {
+        $start = $frame->first('command.start');
+
         return [
-            'job_class' => $jobClass,
-            'job_uuid' => $jobUuid,
-            'queue' => $queue,
-            'status' => $status,
-            'duration_ms' => round((microtime(true) - static::$startTime) * 1000, 2),
-            'memory_mb' => round((memory_get_usage(true) - static::$startMemory) / 1024 / 1024, 2),
+            'command' => $start['command'] ?? '',
+            'input' => $start['input'] ?? '',
+            'exit_code' => $frame->last('command.end')['exit_code'] ?? 0,
+            'duration_ms' => static::duration($frame),
+            'memory_mb' => static::memory($frame),
         ];
     }
 
-    protected static function buildCommandMeta(): array
+    protected static function buildScheduleMeta(Frame $frame): array
     {
-        $command = '';
-        $exitCode = 0;
-        foreach (static::$buffer as $event) {
-            if ($event['type'] === 'command.start') {
-                $command = $event['data']['command'] ?? '';
-            }
-            if ($event['type'] === 'command.end') {
-                $exitCode = $event['data']['exit_code'] ?? 0;
-            }
+        $start = $frame->first('schedule.start');
+        $meta = [
+            'expression' => $start['expression'] ?? '',
+            'command' => $start['command'] ?? '',
+            'duration_ms' => static::duration($frame),
+            'memory_mb' => static::memory($frame),
+        ];
+        $failed = $frame->last('schedule.failed');
+        if (isset($failed['error'])) {
+            $meta['error'] = $failed['error'];
         }
 
-        return [
-            'command' => $command,
-            'exit_code' => $exitCode,
-            'duration_ms' => round((microtime(true) - static::$startTime) * 1000, 2),
-            'memory_mb' => round((memory_get_usage(true) - static::$startMemory) / 1024 / 1024, 2),
-        ];
+        return $meta;
     }
 
-    protected static function buildScheduleMeta(): array
+    protected static function buildGenericMeta(Frame $frame): array
     {
-        $expression = '';
-        $command = '';
-        foreach (static::$buffer as $event) {
-            if ($event['type'] === 'schedule.start') {
-                $expression = $event['data']['expression'] ?? '';
-                $command = $event['data']['command'] ?? '';
-            }
-        }
-
         return [
-            'expression' => $expression,
-            'command' => $command,
-            'duration_ms' => round((microtime(true) - static::$startTime) * 1000, 2),
-            'memory_mb' => round((memory_get_usage(true) - static::$startMemory) / 1024 / 1024, 2),
+            'duration_ms' => static::duration($frame),
+            'memory_mb' => static::memory($frame),
         ];
     }
 
@@ -295,13 +306,5 @@ class Wiretap
             }
         }
         return $data;
-    }
-
-    protected static function buildGenericMeta(): array
-    {
-        return [
-            'duration_ms' => round((microtime(true) - static::$startTime) * 1000, 2),
-            'memory_mb' => round((memory_get_usage(true) - static::$startMemory) / 1024 / 1024, 2),
-        ];
     }
 }
