@@ -1,5 +1,5 @@
-//! Keeps the DuckDB data under `WIRETAP_MAX_SIZE`: when it grows past it, the oldest tenth of the
-//! time it covers goes, a tick at a time, until it fits.
+//! Keeps the data under `WIRETAP_MAX_SIZE`: when the DuckDB data and the files of caught mail
+//! grow past it, the oldest tenth of the time they cover goes, a tick at a time, until they fit.
 //!
 //! The size counted is the space the data takes inside the file. Deleted rows leave space the file
 //! reuses, so the file stays about the size of the cap; the weekly compaction gives back the rest.
@@ -26,7 +26,7 @@ pub async fn enforce_max_size() -> laravel::Result<()> {
     let Some(cap) = laravel::config().section::<Wiretap>().max_size else {
         return Ok(());
     };
-    let used = used_bytes().await?;
+    let used = used_bytes().await? + crate::mail::stored_bytes().await;
     if used <= cap.as_bytes() {
         return Ok(());
     }
@@ -55,7 +55,8 @@ pub async fn used_bytes() -> duck::Result<u64> {
 async fn cutoff() -> duck::Result<Option<Timestamp>> {
     let range = duck::query!(
         "SELECT min(started_at) AS oldest, max(started_at) AS newest
-         FROM (SELECT started_at FROM traces UNION ALL SELECT started_at FROM spans)"
+         FROM (SELECT started_at FROM traces UNION ALL SELECT started_at FROM spans
+               UNION ALL SELECT sent_at FROM mails)"
     )
     .select_one_as::<Range>()
     .await?;
@@ -71,7 +72,7 @@ async fn cutoff() -> duck::Result<Option<Timestamp>> {
     Ok(Some(oldest + tenth.max(SignedDuration::from_secs(1))))
 }
 
-/// Deletes everything older than `cutoff`, then checkpoints so the file reuses the space.
+/// Deletes everything older than `cutoff`, the files of caught mail too, then checkpoints so the file reuses the space.
 pub async fn delete_before(cutoff: Timestamp) -> duck::Result<()> {
     duck::query!("DELETE FROM traces WHERE started_at < {cutoff}")
         .execute()
@@ -79,8 +80,6 @@ pub async fn delete_before(cutoff: Timestamp) -> duck::Result<()> {
     duck::query!("DELETE FROM spans WHERE started_at < {cutoff}")
         .execute()
         .await?;
-    duck::query!("DELETE FROM mails WHERE sent_at < {cutoff}")
-        .execute()
-        .await?;
+    crate::mail::delete_before(cutoff).await?;
     duck::query!("CHECKPOINT").statement().await
 }

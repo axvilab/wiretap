@@ -109,8 +109,10 @@ Every list may be left out. Times are Unix seconds with a fraction; durations ar
 
 ### `mails`: an email the app sent
 
-`from`, `to` (a list), `subject`, `html`, `text`, `attachments` (name, content type and size of
-each; not the content) and `sent_at`. `trace_id` links it to the trace that sent it.
+`from`, `to` and `cc` (lists), `subject`, `html`, `text`, `attachments` (name, content type and
+size of each; not the content) and `sent_at`. `trace_id` links it to the trace that sent it.
+`message_id` is the id the app's mailer reported for the message: when that is the id the SMTP
+port answered with, the mail is already stored in full and this copy is skipped.
 
 ## What the server works out
 

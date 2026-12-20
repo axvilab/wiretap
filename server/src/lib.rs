@@ -2,6 +2,7 @@ mod app;
 pub mod config;
 pub mod http;
 pub mod ingest;
+pub mod mail;
 pub mod models;
 pub mod routes;
 pub mod storage;

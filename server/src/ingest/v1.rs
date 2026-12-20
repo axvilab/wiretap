@@ -181,13 +181,19 @@ pub fn decode(body: &[u8]) -> Result<Batch, Refusal> {
             "mail.sent" => {
                 let subject = text(data, "subject").unwrap_or_default();
                 batch.mails.push(Mail {
+                    id: Mail::new_id(),
                     trace_id: Some(trace_id.clone()),
                     from: text(data, "from").unwrap_or_default(),
                     to: data.get("to").cloned().unwrap_or_else(|| json!([])),
+                    cc: data.get("cc").cloned().unwrap_or_else(|| json!([])),
+                    bcc: json!([]),
                     subject: subject.clone(),
                     html: text(data, "html"),
                     text: text(data, "text"),
+                    headers: json!([]),
                     attachments: attachments(data),
+                    size: None,
+                    message_id: None,
                     sent_at: timestamp_from_seconds(at),
                 });
                 let mut span = span(SpanKind::Mail, subject);

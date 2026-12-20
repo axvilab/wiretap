@@ -25,7 +25,19 @@ pub struct Wiretap {
     #[env("WIRETAP_OTLP_PORT", default = 4318)]
     pub otlp_port: u16,
 
-    /// The address the ingest ports listen on.
+    /// The port of the SMTP server that catches mail.
+    #[env("WIRETAP_SMTP_PORT", default = 1025)]
+    pub smtp_port: u16,
+
+    /// The largest message the SMTP server takes.
+    #[env("WIRETAP_MAIL_MAX_SIZE", default = ByteSize::megabytes(25))]
+    pub mail_max_size: ByteSize,
+
+    /// Where caught mail keeps its raw message and attachments, a directory per mail.
+    #[env("WIRETAP_MAIL_PATH", default = "storage/app/mail")]
+    pub mail_path: String,
+
+    /// The address the ingest ports and the SMTP port listen on.
     #[env("WIRETAP_INGEST_HOST", default = "0.0.0.0")]
     pub ingest_host: String,
 

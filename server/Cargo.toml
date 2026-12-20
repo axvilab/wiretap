@@ -16,10 +16,14 @@ axum = { version = "0.8", default-features = false, features = ["http1", "tokio"
 flate2 = "1"
 laravel-duckdb = "0.3"
 laravel-rust = { version = "0.4", default-features = false, features = ["database-sqlite"] }
+# MIME: bodies, attachments and charsets of caught mail
+mail-parser = "1"
 opentelemetry-proto = { version = "0.33", default-features = false, features = ["gen-tonic-messages", "trace", "with-serde"] }
 prost = "0.14"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+# The SMTP commands and the DATA dot-stuffing of the mail port
+smtp-proto = "0.2"
 tokio = { version = "1", features = ["fs", "net", "sync", "time"] }
 tracing = "0.1"
 

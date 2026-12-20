@@ -73,11 +73,15 @@ struct MailIn {
     #[serde(default)]
     to: Vec<String>,
     #[serde(default)]
+    cc: Vec<String>,
+    #[serde(default)]
     subject: String,
     html: Option<String>,
     text: Option<String>,
     #[serde(default)]
     attachments: Vec<AttachmentIn>,
+    /// The id the app's mailer reported for the message.
+    message_id: Option<String>,
     sent_at: f64,
 }
 
@@ -143,13 +147,19 @@ pub fn decode(body: &[u8]) -> Result<Batch, Refusal> {
     for mail in payload.mails {
         check_time(mail.sent_at)?;
         batch.mails.push(Mail {
+            id: Mail::new_id(),
             trace_id: mail.trace_id,
             from: mail.from,
             to: json!(mail.to),
+            cc: json!(mail.cc),
+            bcc: json!([]),
             subject: mail.subject,
             html: mail.html,
             text: mail.text,
+            headers: json!([]),
             attachments: json!(mail.attachments),
+            size: None,
+            message_id: mail.message_id.filter(|id| !id.is_empty()),
             sent_at: timestamp_from_seconds(mail.sent_at),
         });
     }

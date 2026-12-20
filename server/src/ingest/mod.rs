@@ -15,7 +15,7 @@ pub mod v2;
 
 pub use buffer::{Buffer, Snapshot, Spool, buffer};
 pub use drain::{drain, write};
-pub use listen::{listen, same_secret, stop};
+pub use listen::{listen, same_secret, stop, stopping};
 
 use serde::Deserialize;
 

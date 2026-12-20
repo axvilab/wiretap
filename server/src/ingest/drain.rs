@@ -6,8 +6,8 @@ use laravel_duckdb as duck;
 
 use super::{Buffer, Item, Refusal, buffer, decode};
 use crate::config::Wiretap;
-use crate::telemetry::Batch;
 use crate::telemetry::sample::keeps;
+use crate::telemetry::{Batch, Mail};
 
 /// Bytes of payloads taken from memory in one round.
 const ROUND_BYTES: usize = 8 * 1024 * 1024;
@@ -94,8 +94,18 @@ pub async fn write(batches: &[&Batch]) -> duck::Result<()> {
     if batches.iter().any(|batch| !batch.spans.is_empty()) {
         duck::append("spans", batches.iter().flat_map(|batch| &batch.spans)).await?;
     }
-    if batches.iter().any(|batch| !batch.mails.is_empty()) {
-        duck::append("mails", batches.iter().flat_map(|batch| &batch.mails)).await?;
+    let mails: Vec<&Mail> = batches.iter().flat_map(|batch| &batch.mails).collect();
+    if !mails.is_empty() {
+        // A mail that went through the SMTP port is kept from there, in full.
+        let reported = mails.iter().filter_map(|mail| mail.message_id.clone()).collect();
+        let caught = crate::mail::caught_ids(reported).await?;
+        let mails: Vec<&Mail> = mails
+            .into_iter()
+            .filter(|mail| mail.message_id.as_ref().is_none_or(|id| !caught.contains(id)))
+            .collect();
+        if !mails.is_empty() {
+            duck::append("mails", mails).await?;
+        }
     }
     duck::flush().await
 }
