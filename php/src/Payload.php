@@ -93,6 +93,7 @@ final class Payload
                         'trace_id' => $frame->traceId,
                         'from' => (string) ($data['from'] ?? ''),
                         'to' => array_values((array) ($data['to'] ?? [])),
+                        'cc' => array_values((array) ($data['cc'] ?? [])),
                         'subject' => $subject,
                         'html' => $data['html'] ?? null,
                         'text' => $data['text'] ?? null,
@@ -101,6 +102,7 @@ final class Payload
                             'content_type' => (string) ($a['content_type'] ?? ''),
                             'size' => (int) ($a['size'] ?? 0),
                         ], (array) ($data['attachments'] ?? []))),
+                        'message_id' => isset($data['message_id']) ? (string) $data['message_id'] : null,
                         'sent_at' => $at,
                     ];
                     $spans[] = self::span($frame, 'mail', $subject, $at, $data, ['to', 'cc', 'from']);
