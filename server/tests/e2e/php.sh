@@ -63,5 +63,26 @@ echo "$stored" | expect '.traces[0].attributes.request.headers.authorization == 
     and .traces[0].attributes.request.body.password == "***"
     and .traces[0].attributes.request.body.email == "a@example.com"' "masked fields say so, the rest is kept"
 
+# A mail sent through Wiretap's SMTP port: its recipients, the attachment and the request that sent it.
+mail_trace=$(find_trace '.path == "/api/mail-attachment"')
+mail_id=
+for _ in $(seq 1 60); do
+    mail_id=$(get "/mails?limit=500" | jq -r '[.[] | select(.subject == "Wiretap e2e invoice")][0].id // empty')
+    [ -n "$mail_id" ] && break
+    sleep 0.5
+done
+[ -n "$mail_id" ] || fail "the SMTP port caught no mail"
+get "/mails/$mail_id" | expect '.to == ["customer@example.com"] and .cc == ["accounts@example.com"]
+    and .bcc == ["audit@example.com"]' "the caught mail has its recipients, the hidden one as bcc"
+get "/mails/$mail_id" | expect '.trace_id == "'"$mail_trace"'"' "the caught mail links to the request that sent it"
+get "/mails/$mail_id" | expect '.attachments | length == 1 and .[0].name == "invoice.csv"
+    and .[0].content_type == "text/csv" and .[0].size == 14' "the attachment is listed with its name, type and size"
+[ "$(get "/mails/$mail_id/attachments/0")" = "$(printf 'id,total\n1,42\n')" ] || fail "the attachment file differs"
+pass "the attachment downloads as it was sent"
+get "/mails/$mail_id/raw" | grep -q "^Subject: Wiretap e2e invoice" || fail "the raw message has no subject"
+pass "the raw message downloads"
+get "/mails?limit=500" | expect '[.[] | select(.subject == "Wiretap e2e invoice")] | length == 1' \
+    "the mail is stored once, though the request's payload reported it too"
+
 get /status | expect '.ingest.dropped == 0 and .ingest.rejected == 0 and .ingest.written > 0' \
     "nothing was dropped or rejected"

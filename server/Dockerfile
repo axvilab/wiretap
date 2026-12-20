@@ -26,8 +26,9 @@ ENV APP_NAME=Wiretap \
     DUCKDB_PATH=/data/wiretap.duckdb \
     CACHE_STORE=memory \
     QUEUE_CONNECTION=sync \
-    WIRETAP_SPOOL_PATH=/data/spool
+    WIRETAP_SPOOL_PATH=/data/spool \
+    WIRETAP_MAIL_PATH=/data/mail
 VOLUME /data
-EXPOSE 8080 9090 4318
+EXPOSE 8080 9090 4318 1025
 HEALTHCHECK --interval=10s --timeout=3s CMD curl -fsS http://127.0.0.1:${WIRETAP_WEB_PORT:-8080}/up || exit 1
 CMD ["sh", "-c", "wiretap migrate --force && exec wiretap serve"]

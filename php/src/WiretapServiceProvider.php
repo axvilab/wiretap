@@ -316,6 +316,11 @@ class WiretapServiceProvider extends ServiceProvider
         Event::listen(MessageSending::class, function (MessageSending $event) {
             if (! Wiretap::active()) return;
             $msg = $event->message;
+            // Links the mail to this trace when Wiretap's SMTP port catches it
+            $frame = Wiretap::current();
+            if ($frame !== null && ! $msg->getHeaders()->has('X-Wiretap-Trace') && MailTraceHeader::wanted($event->data['mailer'] ?? null)) {
+                $msg->getHeaders()->addTextHeader('X-Wiretap-Trace', $frame->traceId);
+            }
             Wiretap::send('mail.sending', [
                 'to' => array_map(fn ($a) => $a->getAddress(), $msg->getTo()),
                 'subject' => $msg->getSubject(),
@@ -370,6 +375,8 @@ class WiretapServiceProvider extends ServiceProvider
                 'cc' => array_map(fn ($a) => $a->getAddress(), $msg->getCc()),
                 'from' => $msg->getFrom()[0]?->getAddress() ?? '',
                 'subject' => $msg->getSubject(),
+                // The id the mailer reported: Wiretap's own when its SMTP port caught the mail
+                'message_id' => $event->sent->getMessageId(),
                 'html' => $html,
                 'text' => $text,
                 'attachments' => $attachments,

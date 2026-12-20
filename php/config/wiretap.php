@@ -90,6 +90,12 @@ return [
     'mail' => [
         'enabled' => true,
         'ignore' => [],
+        // Adds an X-Wiretap-Trace header with the trace id, so Wiretap's SMTP port links a caught
+        // mail to its trace: 'auto' only when the mailer sends to that port, 'always', or 'never'.
+        'trace_header' => env('WIRETAP_MAIL_TRACE_HEADER', 'auto'),
+        // Wiretap's SMTP port; the host defaults to the one of WIRETAP_URL.
+        'smtp_host' => env('WIRETAP_SMTP_HOST'),
+        'smtp_port' => (int) env('WIRETAP_SMTP_PORT', 1025),
     ],
 
     'cache' => [

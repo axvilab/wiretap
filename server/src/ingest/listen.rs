@@ -75,7 +75,7 @@ async fn serve(
     tracing::info!("{what} listening on {host}:{port}");
 
     let router = router.layer(DefaultBodyLimit::max(MAX_BODY)).with_state(state);
-    let mut stopped = STOP.get_or_init(|| watch::channel(false).0).subscribe();
+    let mut stopped = stopping();
     tokio::spawn(async move {
         let stop = async move {
             let _ = stopped.wait_for(|stop| *stop).await;
@@ -86,6 +86,11 @@ async fn serve(
         listening.store(false, Ordering::Release);
     });
     Ok(())
+}
+
+/// Turns true as the server stops, so the ports close.
+pub fn stopping() -> watch::Receiver<bool> {
+    STOP.get_or_init(|| watch::channel(false).0).subscribe()
 }
 
 /// Closes the ingest ports and moves what waits in memory to the spool, as the server stops.

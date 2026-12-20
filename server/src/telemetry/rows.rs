@@ -53,19 +53,37 @@ pub struct Span {
     pub attributes: Value,
 }
 
-/// A row of `mails`: an email an app sent.
+/// A row of `mails`: an email an app sent, from its payload or caught by the SMTP port.
 #[derive(Clone, Debug, Serialize, duck::FromRow, duck::IntoRow)]
 pub struct Mail {
+    pub id: String,
     pub trace_id: Option<String>,
     pub from: String,
     /// The addresses, as a JSON list.
     pub to: Value,
+    pub cc: Value,
+    /// Recipients that no header names: those of the SMTP envelope only.
+    pub bcc: Value,
     pub subject: String,
     pub html: Option<String>,
     pub text: Option<String>,
+    /// Each header as `{"name": .., "value": ..}`, in order; empty for mail from a payload.
+    pub headers: Value,
     /// Name, content type and size of each attachment, as a JSON list.
     pub attachments: Value,
+    /// The bytes of the message as it came over SMTP.
+    pub size: Option<i64>,
+    /// The `Message-ID` of a caught mail; for mail from a payload, the id the app's mailer
+    /// reported, which is the caught mail's `id` when it went through the SMTP port.
+    pub message_id: Option<String>,
     pub sent_at: Timestamp,
+}
+
+impl Mail {
+    /// A new id for a mail.
+    pub fn new_id() -> String {
+        laravel::str::uuid7().to_string()
+    }
 }
 
 /// What one payload turns into.

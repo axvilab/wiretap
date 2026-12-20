@@ -4,16 +4,16 @@ use laravel::prelude::*;
 use laravel_duckdb::{DuckDbRegistrar, RegistersDuckDb, Retention};
 
 use crate::config::Wiretap;
-use crate::{ingest, routes, storage};
+use crate::{ingest, mail, routes, storage};
 
 laravel::db::migrations!(fn migrations = "database/migrations");
 laravel_duckdb::migrations!(fn duck_migrations = "database/duckdb");
 
-/// The tables of the DuckDB file and the column that holds each row's time.
-const TIMED_TABLES: [(&str, &str); 4] = [
+/// The tables of the DuckDB file and the column that holds each row's time. `mails` has a tick
+/// of its own, which removes their files too.
+const TIMED_TABLES: [(&str, &str); 3] = [
     ("traces", "started_at"),
     ("spans", "started_at"),
-    ("mails", "sent_at"),
     ("checks", "checked_at"),
 ];
 
@@ -53,6 +53,16 @@ pub fn configure() -> ApplicationBuilder {
                 .every(1.minutes(), ingest::listen)
                 .name("wiretap-listen")
                 .immediately()
+                .when(|host| host.is_server());
+            // Opens the SMTP port the same way.
+            ticks
+                .every(1.minutes(), mail::listen)
+                .name("wiretap-smtp")
+                .immediately()
+                .when(|host| host.is_server());
+            ticks
+                .every(1.hours(), mail::prune)
+                .name("wiretap-mail-retention")
                 .when(|host| host.is_server());
             // Never comes due on its own: runs once, as the server stops.
             ticks
