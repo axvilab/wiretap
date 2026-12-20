@@ -10,17 +10,16 @@ class Wiretap
     protected static ?Frame $frame = null;
 
     /**
-     * Starts recording a request, job, command or scheduled task.
+     * Starts recording a request, job, command or scheduled task. With a parent it continues that
+     * trace, such as the one of the request that queued a job.
      */
-    public static function start(string $kind = 'request'): Frame
+    public static function start(string $kind = 'request', ?TraceContext $parent = null): Frame
     {
-        $ids = TraceContext::fresh();
-
         return static::$frame = new Frame(
             kind: $kind,
-            traceId: $ids->traceId,
-            spanId: $ids->spanId,
-            parentSpanId: null,
+            traceId: $parent?->traceId ?? TraceContext::newTraceId(),
+            spanId: TraceContext::newSpanId(),
+            parentSpanId: $parent?->spanId,
             startedAt: microtime(true),
             startMemory: memory_get_usage(true),
         );
@@ -34,6 +33,17 @@ class Wiretap
     public static function current(): ?Frame
     {
         return static::$frame;
+    }
+
+    /**
+     * A new span id in the current trace, for something that continues it elsewhere: a queued
+     * job or an outgoing call. Null when nothing is being recorded.
+     */
+    public static function childContext(): ?TraceContext
+    {
+        $frame = static::$frame;
+
+        return $frame === null ? null : new TraceContext($frame->traceId, TraceContext::newSpanId());
     }
 
     /**

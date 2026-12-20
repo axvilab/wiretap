@@ -22,7 +22,8 @@ class WiretapMiddleware
             return $next($request);
         }
 
-        Wiretap::start();
+        // A caller that sends `traceparent` gets this request in its own trace.
+        Wiretap::start('request', TraceContext::parse($request->header('traceparent')));
 
         $data = [
             'method' => $request->method(),
