@@ -79,29 +79,65 @@ class Wiretap
             return;
         }
 
-        $meta = match ($frame->kind) {
-            'request' => static::buildRequestMeta($frame),
-            'job' => static::buildJobMeta($frame),
-            'command' => static::buildCommandMeta($frame),
-            'schedule' => static::buildScheduleMeta($frame),
-            default => static::buildGenericMeta($frame),
-        };
-
-        $payload = (int) config('wiretap.format', 2) === 1
-            ? Payload::v1($frame, $meta)
-            : Payload::v2($frame, $meta, (string) config('app.name', 'laravel'));
-
         try {
-            $encoded = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-            $maxSize = config('wiretap.max_payload_bytes', 50 * 1024 * 1024);
-            if (strlen($encoded) > $maxSize) {
-                error_log("[Wiretap] payload too large (" . strlen($encoded) . " bytes), skipping");
-                return;
-            }
-            app(DriverInterface::class)->send($encoded);
+            $meta = match ($frame->kind) {
+                'request' => static::buildRequestMeta($frame),
+                'job' => static::buildJobMeta($frame),
+                'command' => static::buildCommandMeta($frame),
+                'schedule' => static::buildScheduleMeta($frame),
+                default => static::buildGenericMeta($frame),
+            };
+
+            app(DriverInterface::class)->send(static::encode($frame, $meta));
         } catch (\Throwable) {
             // never break the app
         }
+    }
+
+    /**
+     * The frame as JSON. Text that isn't UTF-8 becomes U+FFFD and values JSON can't hold become
+     * null, so one odd value never costs the whole trace. When it still can't be encoded, or is
+     * larger than allowed, the trace goes without its events and says why.
+     */
+    public static function encode(Frame $frame, array $meta): string
+    {
+        $flags = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE | JSON_PARTIAL_OUTPUT_ON_ERROR;
+
+        $encoded = json_encode(static::payload($frame, $meta), $flags);
+        $maxSize = (int) config('wiretap.max_payload_bytes', 50 * 1024 * 1024);
+        if ($encoded !== false && strlen($encoded) <= $maxSize) {
+            return $encoded;
+        }
+
+        $meta['wiretap_error'] = $encoded === false
+            ? 'events left out: ' . json_last_error_msg()
+            : 'events left out: ' . strlen($encoded) . ' bytes is over ' . $maxSize;
+        $frame->events = [];
+
+        return (string) json_encode(static::payload($frame, $meta), $flags);
+    }
+
+    protected static function payload(Frame $frame, array $meta): array
+    {
+        return (int) config('wiretap.format', 2) === 1
+            ? Payload::v1($frame, $meta)
+            : Payload::v2($frame, $meta, (string) config('app.name', 'laravel'));
+    }
+
+    /**
+     * Query values ready for JSON: binary strings (such as BINARY(16) uuids) as hex, dates as text.
+     */
+    public static function bindings(array $bindings): array
+    {
+        foreach ($bindings as $key => $value) {
+            if (is_string($value) && ! mb_check_encoding($value, 'UTF-8')) {
+                $bindings[$key] = '0x' . bin2hex(substr($value, 0, 64)) . (strlen($value) > 64 ? '…' : '');
+            } elseif ($value instanceof \DateTimeInterface) {
+                $bindings[$key] = $value->format('Y-m-d H:i:s.u');
+            }
+        }
+
+        return $bindings;
     }
 
     public static function reset(): void

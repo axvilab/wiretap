@@ -110,7 +110,7 @@ class WiretapServiceProvider extends ServiceProvider
             }
             Wiretap::send('query', [
                 'sql' => $query->sql,
-                'bindings' => $query->bindings,
+                'bindings' => Wiretap::bindings($query->bindings),
                 'time_ms' => $query->time,
                 'connection' => $query->connectionName,
             ]);
