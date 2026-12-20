@@ -75,7 +75,8 @@ class WiretapServiceProvider extends ServiceProvider
 
         /** @var \Illuminate\Foundation\Http\Kernel $kernel */
         $kernel = $this->app->make(Kernel::class);
-        $kernel->pushMiddleware(WiretapMiddleware::class);
+        // First, so the time and the queries of the other middleware are in the trace.
+        $kernel->prependMiddleware(WiretapMiddleware::class);
 
         $this->registerQueryListener();
         $this->registerExceptionHandler();

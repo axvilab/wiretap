@@ -23,7 +23,7 @@ class WiretapMiddleware
         }
 
         // A caller that sends `traceparent` gets this request in its own trace.
-        Wiretap::start('request', TraceContext::parse($request->header('traceparent')));
+        Wiretap::start('request', TraceContext::parse($request->header('traceparent')), '', static::startedAt($request));
 
         $data = [
             'method' => $request->method(),
@@ -67,5 +67,27 @@ class WiretapMiddleware
         ]);
 
         Wiretap::finish($frame);
+    }
+
+    /**
+     * When the request came in: the server's time for it, or when Laravel started. Under Octane
+     * LARAVEL_START is when the worker started, so it is used only outside Octane, and a time
+     * older than a minute belongs to something else.
+     */
+    protected static function startedAt(Request $request): ?float
+    {
+        $now = microtime(true);
+        $times = [$request->server('REQUEST_TIME_FLOAT')];
+        if (! isset($_SERVER['LARAVEL_OCTANE']) && defined('LARAVEL_START')) {
+            $times[] = LARAVEL_START;
+        }
+
+        foreach ($times as $time) {
+            if (is_numeric($time) && $time <= $now && $now - $time < 60) {
+                return (float) $time;
+            }
+        }
+
+        return null;
     }
 }

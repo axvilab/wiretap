@@ -20,7 +20,7 @@ class Wiretap
      * trace, such as the one of the request that queued a job; without one it sits under the
      * current frame, or starts a trace of its own.
      */
-    public static function start(string $kind = 'request', ?TraceContext $parent = null, string $key = ''): Frame
+    public static function start(string $kind = 'request', ?TraceContext $parent = null, string $key = '', ?float $startedAt = null): Frame
     {
         $outer = static::current();
         if ($parent === null && $outer !== null) {
@@ -32,7 +32,7 @@ class Wiretap
             traceId: $parent?->traceId ?? TraceContext::newTraceId(),
             spanId: TraceContext::newSpanId(),
             parentSpanId: $parent?->spanId,
-            startedAt: microtime(true),
+            startedAt: $startedAt ?? microtime(true),
             startMemory: memory_get_usage(true),
         );
         $frame->key = $key;
