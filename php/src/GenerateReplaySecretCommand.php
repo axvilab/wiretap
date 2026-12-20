@@ -33,7 +33,7 @@ class GenerateReplaySecretCommand extends Command
         $this->components->info('Wiretap replay secret set successfully.');
         $this->components->twoColumnDetail('Secret', $secret);
         $this->newLine();
-        $this->components->warn('Make sure the same secret is set in your Wiretap Go server config (WIRETAP_REPLAY_SECRET).');
+        $this->components->warn('Make sure the same secret is set on your Wiretap server (WIRETAP_REPLAY_SECRET).');
 
         return 0;
     }
