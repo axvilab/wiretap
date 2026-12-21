@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0 (unreleased)
+## 0.2.0 - 2026-12-22
 
 A new server, written with Laravel Rust, and adapters for Laravel Rust and Laravel Go beside the PHP package.
 
@@ -40,7 +40,7 @@ A new server, written with Laravel Rust, and adapters for Laravel Rust and Larav
   service called joins the trace.
 
 ### Breaking
-- The PHP package is now `axvilab/wiretap-laravel`; `axvi/wiretap-laravel` stays at 0.1. The namespace `Axvi\Wiretap` is unchanged.
+- The PHP package is now `axvilab/wiretap-laravel` and replaces `axvi/wiretap-laravel`. The namespace `Axvi\Wiretap` is unchanged.
 - The PHP package sends format v2 by default, which a 0.1 server can't read; `WIRETAP_FORMAT=1` sends the old format.
 - `Wiretap::$rid`, `$buffer`, `$startTime`, `$startMemory`, `flush()` and `flushAs()` are gone; use `Wiretap::active()`,
   `current()`, `events()` and `finish()`.

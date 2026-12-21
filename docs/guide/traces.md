@@ -28,7 +28,7 @@ same for each query by its shape and opens its slowest run.
 
 ![Requests, newest first, with the N+1 loops and errors flagged](../screenshots/requests.png)
 
-A caught mail's page links to the trace that sent it as **Sent by**, and the read API gives traces too: `GET /api/traces` lists the
+The page of a mail caught from a PHP app links to the trace that sent it as **Sent by**, and the read API gives traces too: `GET /api/traces` lists the
 newest, `GET /api/traces/{trace_id}` gives one ([read API](../reference/read-api.md)).
 
 ## The time line

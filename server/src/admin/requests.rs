@@ -54,10 +54,11 @@ impl TableData for Requests {
 
     fn table(table: Table<Requests>) -> Table<Requests> {
         table
-            .column(RequestRow::method)
+            // The path first, so a card on a phone is headed by it
             .column(RequestRow::path)
             .searchable()
             .sortable()
+            .column(RequestRow::method)
             .column(RequestRow::route)
             .searchable()
             .hidden_by_default()

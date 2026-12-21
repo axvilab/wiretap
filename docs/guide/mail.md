@@ -41,7 +41,8 @@ the SMTP port.
 
 ![The list of caught mail](../screenshots/mails.png)
 
-A mail's page shows its sender, recipients, `cc` and `bcc` (the envelope recipients no header names), the trace that sent it, the HTML,
+A mail's page shows its sender, recipients, `cc` and `bcc` (the envelope recipients no header names), the trace that sent it (for a PHP
+app), the HTML,
 the text, the attachments and the raw `.eml` to download.
 
 ![A caught mail: its headers, the trace that sent it, and its HTML](../screenshots/mail.png)
