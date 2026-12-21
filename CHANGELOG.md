@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.1 - 2026-12-22
+
+### Server (`ghcr.io/axvilab/wiretap`)
+- The lists read at a glance: a request's method and status, a job's attempt, a command's exit code and a site's check are badges in a
+  colour of their state; routes with errors or N+1 loops, and exceptions first seen today, are marked.
+- SQL in the list of queries is highlighted; paths, class names, commands, files and lines are in a fixed-width font.
+- The mark shows in the folded sidebar and as the tab's icon, and the sidebar folds in one piece.
+
 ## 0.2.0 - 2026-12-22
 
 A new server, written with Laravel Rust, and adapters for Laravel Rust and Laravel Go beside the PHP package.

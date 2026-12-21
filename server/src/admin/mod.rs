@@ -32,7 +32,7 @@ pub const ACTIVITY: MenuGroup = MenuGroup::new("Activity").icon(Icon::Activity).
 pub const WATCHING: MenuGroup = MenuGroup::new("Watching").icon(Icon::Radar).sort(1);
 
 /// Wiretap's mark: an ear on a violet square.
-const MARK: &str = r##"<svg viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="9" fill="#8b3fe0"/><ellipse cx="19" cy="19" rx="9" ry="5" fill="#f3e8ff"/><rect x="17" y="10" width="5" height="5" rx="1.5" fill="#f3e8ff"/><path d="M8 15c-1.6 2.4-1.6 5.6 0 8M5.5 13c-2.6 3.6-2.6 8.4 0 12" stroke="#f3e8ff" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>"##;
+const MARK: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="9" fill="#8b3fe0"/><ellipse cx="19" cy="19" rx="9" ry="5" fill="#f3e8ff"/><rect x="17" y="10" width="5" height="5" rx="1.5" fill="#f3e8ff"/><path d="M8 15c-1.6 2.4-1.6 5.6 0 8M5.5 13c-2.6 3.6-2.6 8.4 0 12" stroke="#f3e8ff" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>"##;
 
 pub fn panel() -> Panel<User> {
     Panel::<User>::new()

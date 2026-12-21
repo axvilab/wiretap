@@ -3,7 +3,7 @@
 
 use laravel::model::{CreateBuilder, UpdateBuilder};
 use laravel::time::Timestamp;
-use navis::block::{Badge, Block, Button, Card, Detail, Grid, Section, Stat, Text};
+use navis::block::{Badge, Block, Button, Card, CodeLanguage, Detail, Grid, Section, Stat, Text};
 use navis::{
     Color, Columns, Direction, Form, Icon, Look, MenuGroup, PageContext, RecordContext, Resource, Screens, Table,
 };
@@ -30,6 +30,7 @@ impl Resource for Sites {
             .sortable()
             .column(Site::url)
             .label("URL")
+            .code(CodeLanguage::Text)
             .searchable()
             .column(Site::uptime)
             .column(Site::certificate)

@@ -2,7 +2,7 @@
 
 use laravel::time::Timestamp;
 use laravel_duckdb as duck;
-use navis::block::DataTable;
+use navis::block::{CodeLanguage, DataTable};
 use navis::{
     CanFilter, CanGroup, CanSearch, CanSort, CanTab, CanTotal, Color, Direction, Icon, Page, PageContext, PageSize,
     Rows, Screen, Table, TableAsk, TableData,
@@ -61,6 +61,7 @@ impl TableData for Jobs {
         table
             .column(JobRow::name)
             .label("Job")
+            .code(CodeLanguage::Text)
             .searchable()
             .sortable()
             .column(JobRow::outcome)
@@ -70,6 +71,8 @@ impl TableData for Jobs {
             .color_for(JobOutcome::Failed, Color::Danger)
             .color_for(JobOutcome::Released, Color::Warning)
             .column(JobRow::attempt)
+            .badge()
+            .color_by(|row: &JobRow| row.attempt.filter(|attempt| *attempt > 1).map(|_| Color::Warning))
             .sortable()
             .visible_from(Screen::Tablet)
             .column(JobRow::duration_ms)

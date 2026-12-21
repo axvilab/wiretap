@@ -4,7 +4,7 @@
 
 use laravel::model::{CreateBuilder, UpdateBuilder};
 use laravel::validation::Sometimes;
-use navis::block::{Block, Detail, Text};
+use navis::block::{Block, CodeLanguage, Detail, Text};
 use navis::kind::PasswordKind;
 use navis::{
     Action, Actions, Color, Direction, Done, Form, Icon, MenuGroup, Notice, PageContext, RecordContext, RecordView,
@@ -36,6 +36,7 @@ impl Resource for Channels {
             .badge()
             .computed("sends_to", |channel: &Channel| sends_to(channel))
             .label("Sends to")
+            .code(CodeLanguage::Text)
             .default_sort(Channel::name, Direction::Ascending)
     }
 

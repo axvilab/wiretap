@@ -449,12 +449,7 @@ fn header(cx: &PageContext<User>, root: Option<&Trace>, trace_id: &str) -> Row {
     let mut row = Row::new();
     if let Some(trace) = root {
         if let Some(status) = trace.status {
-            let color = match status {
-                500.. => Color::Danger,
-                400..500 => Color::Warning,
-                _ => Color::Success,
-            };
-            row = row.add(Badge::new(status).color(color));
+            row = row.add(Badge::new(status).color(super::requests::status_color(status)));
         }
         row = row
             .add(Text::new(format!("{} ms", cx.number(trace.duration_ms, 1))))
