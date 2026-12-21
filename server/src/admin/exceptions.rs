@@ -86,7 +86,7 @@ impl TableData for Exceptions {
             .label("First")
             .since()
             .sortable()
-            .visible_from(Screen::Tablet)
+            .visible_from(Screen::Wide)
             .filter(ExceptionRow::class)
             .filter(ExceptionRow::last_seen)
             .filter(ExceptionRow::first_seen)
