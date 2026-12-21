@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0 (unreleased)
+## 0.2.0 - 2026-12-22
 
 A new server, written with Laravel Rust, and adapters for Laravel Rust and Laravel Go beside the PHP package.
 

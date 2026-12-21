@@ -19,10 +19,10 @@ futures-util = { version = "0.3", default-features = false, features = ["std"] }
 laravel-duckdb = "0.4"
 # `redis`: the framework's Redis connections, for reading the list the PHP package pushes to
 laravel-rust = { version = "0.4", default-features = false, features = ["database-sqlite", "redis"] }
-# The web interface: an admin panel for Laravel Rust, pinned to a commit for blocks crates.io lacks
-navis = { git = "https://github.com/axvilab/navis-rs", rev = "22571cfed50e39c85f1e17a018c31663f5974517", features = ["sqlite"] }
-# The lists over DuckDB: search, filters, sort, tabs, footers and pages in one query each
-navis-duckdb = { git = "https://github.com/axvilab/navis-rs", rev = "22571cfed50e39c85f1e17a018c31663f5974517" }
+# The web interface: an admin panel for Laravel Rust
+navis = { version = "0.11", features = ["sqlite"] }
+# The lists over DuckDB: search, filters, sort, tabs, footers and pages
+navis-duckdb = "0.1"
 # MIME: bodies, attachments and charsets of caught mail
 mail-parser = "1"
 opentelemetry-proto = { version = "0.33", default-features = false, features = ["gen-tonic-messages", "trace", "with-serde"] }
@@ -49,11 +49,6 @@ x509-parser = "0.18"
 rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs"] }
 tempfile = "3"
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
-
-# navis-duckdb names laravel-duckdb by its git commit; this is the same code as released, so both
-# read the one DuckDB connection the application opens
-[patch."https://github.com/axvilab/laravel-duckdb-rs"]
-laravel-duckdb = { version = "0.4" }
 
 [profile.dev]
 debug = "line-tables-only"
