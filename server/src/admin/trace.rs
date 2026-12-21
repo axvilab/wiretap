@@ -387,6 +387,8 @@ fn label(item: &Item) -> String {
         Item::Span(span) if span.kind == SpanKind::Query => {
             span.fingerprint.clone().unwrap_or_else(|| span.name.clone())
         }
+        // The method and address say what it is; the scheme stays in the side panel
+        Item::Span(span) if span.kind == SpanKind::Http => without_scheme(&span.name),
         Item::Span(span) => format!("{} · {}", kind_word(span.kind), span.name),
     };
     if text.chars().count() > 120 {
@@ -394,6 +396,15 @@ fn label(item: &Item) -> String {
     } else {
         text
     }
+}
+
+/// `GET http://inventory:8002/stock` as `GET inventory:8002/stock`.
+fn without_scheme(call: &str) -> String {
+    let Some(at) = call.find("://") else {
+        return call.to_owned();
+    };
+    let scheme_starts = call[..at].rfind(' ').map_or(0, |space| space + 1);
+    format!("{}{}", &call[..scheme_starts], &call[at + 3..])
 }
 
 fn bar(line: &Line<'_>, start: Timestamp, trace_id: &str) -> Bar {
@@ -613,4 +624,22 @@ fn linked(parent: Option<String>, jobs: &[Trace], mails: &[(String, String)]) ->
         );
     }
     Section::new("Linked").add(row)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_outgoing_call_is_labelled_without_its_scheme() {
+        assert_eq!(
+            without_scheme("GET http://inventory:8002/api/stock"),
+            "GET inventory:8002/api/stock"
+        );
+        assert_eq!(
+            without_scheme("POST https://api.example.com/v1?a=http://b"),
+            "POST api.example.com/v1?a=http://b"
+        );
+        assert_eq!(without_scheme("GET /relative"), "GET /relative");
+    }
 }
