@@ -1,7 +1,7 @@
 ---
 title: What the PHP package collects
 summary: Choose which events the PHP package collects, leave out the noise and hide private fields.
-order: 6
+order: 8
 ---
 
 # What the PHP package collects

@@ -17,7 +17,8 @@ flate2 = "1"
 # Reads the body of an uptime check bit by bit, up to a limit
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 laravel-duckdb = "0.3"
-laravel-rust = { version = "0.4", default-features = false, features = ["database-sqlite"] }
+# `redis`: the framework's Redis connections, for reading the list the PHP package pushes to
+laravel-rust = { version = "0.4", default-features = false, features = ["database-sqlite", "redis"] }
 # The web interface: an admin panel for Laravel Rust, pinned to a commit for blocks crates.io lacks
 navis = { git = "https://github.com/axvilab/navis-rs", rev = "341570f0c79f524ac8ead16c9f406e71c9e9fd21", features = ["sqlite"] }
 # MIME: bodies, attachments and charsets of caught mail

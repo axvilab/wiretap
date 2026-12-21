@@ -20,7 +20,8 @@ adapters send is [format v2](docs/ingest-v2.md).
 
 The ingest ports answer at once and never wait for the database. Payloads wait in memory, then
 on disk in `WIRETAP_SPOOL_PATH`, until they are written; one that can't be read goes to
-`rejected/` there, with the reason in a `.reason` file beside it.
+`rejected/` there, with the reason in a `.reason` file beside it. With `WIRETAP_REDIS_URL` the server also takes payloads from the
+Redis list the PHP package's `redis` driver pushes to, the same way.
 
 ## Data
 

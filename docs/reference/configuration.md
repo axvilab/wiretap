@@ -26,6 +26,11 @@ was: [reference/settings.md]
 | `WIRETAP_MAIL_MAX_SIZE` | `25MB` | the largest message the SMTP port takes |
 | `WIRETAP_MAIL_PATH` | `/data/mail` in the image | where caught mail keeps its raw message and attachments |
 | `WIRETAP_SPOOL_PATH` | `/data/spool` in the image | where payloads wait on disk when memory is full; one that can't be read goes to `rejected/` there, with the reason beside it |
+| `WIRETAP_REDIS_URL` | none | the Redis the PHP package's `redis` driver pushes to, such as `redis://:secret@redis:6379/0` or `rediss://` for TLS; without it the server reads no Redis ([Sending through Redis](../guide/redis.md)) |
+| `WIRETAP_REDIS_QUEUE` | `wiretap:events` | the Redis list it reads, the app's `WIRETAP_REDIS_QUEUE` |
+| `WIRETAP_REDIS_ADDR`, `WIRETAP_REDIS_PASSWORD`, `WIRETAP_REDIS_DB` | none | the 0.1 way to name the Redis, `host:port` with a password and a database; `WIRETAP_REDIS_URL` wins when both are set |
+| `WIRETAP_APP_URL` | none | the PHP app's address, where the server asks it to retry a failed job ([Retrying a failed job](../guide/retry.md)) |
+| `WIRETAP_REPLAY_SECRET` | none | the secret the app's `WIRETAP_REPLAY_SECRET` holds; retrying needs it and `WIRETAP_APP_URL` |
 | `WIRETAP_KEY_PATH` | `/data/app.key` in the image | where the key of sign-in sessions is kept when `APP_KEY` isn't set |
 | `APP_KEY` | made once and kept in `WIRETAP_KEY_PATH` | the key of sign-in sessions |
 | `DUCKDB_PATH` | `/data/wiretap.duckdb` in the image | traces, spans, mail and checks |
@@ -44,7 +49,7 @@ In the application's `.env`:
 | `WIRETAP_ENABLED` | `false` | turns it on |
 | `WIRETAP_URL` | `http://localhost:9090/ingest` | the server's ingest port |
 | `WIRETAP_INGEST_KEY` | none | the server's ingest key |
-| `WIRETAP_DRIVER` | `http` | how payloads leave: `http` to the server; `redis` appends them to a Redis list instead, which the server doesn't read |
+| `WIRETAP_DRIVER` | `http` | how payloads leave: `http` to the server; `redis` appends them to a Redis list instead, which the server reads with `WIRETAP_REDIS_URL` ([Sending through Redis](../guide/redis.md)) |
 | `WIRETAP_FORMAT` | `2` | `2` sends traces and spans with W3C trace ids; `1` is the format of the 0.1 package |
 | `WIRETAP_TIMEOUT_MS` | `50` | the longest a send waits for the server, in milliseconds |
 | `WIRETAP_MAX_EVENTS` | `2000` | events kept per request, job or command; past it they are only counted. The end, exceptions and jobs are always kept |
@@ -56,7 +61,7 @@ In the application's `.env`:
 | `WIRETAP_REDIS_CONNECTION` | `default` | the connection of `config/database.php`, for the `redis` driver |
 | `WIRETAP_REDIS_QUEUE` | `wiretap:events` | the list it appends to |
 | `WIRETAP_REDIS_MAX_LENGTH` | `10000` | the most the list holds; past that the oldest are dropped |
-| `WIRETAP_REPLAY_ENABLED` | on in `local` only | registers `POST /_wiretap/retry-job`, which runs `queue:retry` for a failed job by its id; `true` or `false` decides in any environment |
+| `WIRETAP_REPLAY_ENABLED` | on in `local` only | registers `POST /_wiretap/retry-job`, which runs `queue:retry` for a failed job by its id, for the server's **Retry** ([Retrying a failed job](../guide/retry.md)); `true` or `false` decides in any environment |
 | `WIRETAP_REPLAY_SECRET` | none | the secret that route asks for in `X-Wiretap-Secret`; `php artisan wiretap:replay-secret` writes one into `.env` |
 | `TRACEPARENT` | none | an Artisan command started with it continues that trace |
 

@@ -15,6 +15,10 @@ A new server, written with Laravel Rust, and adapters for Laravel Rust and Larav
   and Microsoft Teams on changes only.
 - `WIRETAP_RETENTION_DAYS` deletes old data; `WIRETAP_MAX_SIZE` caps the data; `WIRETAP_SAMPLE` keeps a share of traces.
 - Payloads are taken at once and wait in memory, then on disk, until they are written.
+- Reads the Redis list the PHP package's `redis` driver pushes to, with `WIRETAP_REDIS_URL` or the 0.1 `WIRETAP_REDIS_ADDR`,
+  reconnecting by itself.
+- Retries a failed job of a PHP app from its trace page, after asking, through the app's `queue:retry`
+  (`WIRETAP_APP_URL`, `WIRETAP_REPLAY_SECRET`).
 - The image runs as an unprivileged user, has a health check at `GET /up`, and keeps everything in `/data`.
 
 ### PHP package (`axvilab/wiretap-laravel`)
@@ -41,11 +45,9 @@ A new server, written with Laravel Rust, and adapters for Laravel Rust and Larav
 - The web interface is at `/admin`, signed in as `admin@wiretap.local`; without `WIRETAP_PASSWORD` the web port listens on
   `127.0.0.1` only. The server answers only to the host of `APP_URL`.
 - The health check is `GET /up` on port 8080, in place of `/health` on 9090.
-- The server doesn't read Redis and doesn't call the application: replay from the web interface is gone.
+- Replaying requests, broadcasts and commands from the web interface is gone; only failed jobs of PHP apps are retried.
 - The health URL check is gone; heartbeats watch scheduled tasks.
-- Removed server variables: `WIRETAP_STORAGE_PATH` (now `DUCKDB_PATH`), `WIRETAP_BATCH_SIZE`, `WIRETAP_FLUSH_MS`, `WIRETAP_CONFIG`,
-  `WIRETAP_REDIS_ADDR`, `WIRETAP_REDIS_PASSWORD`, `WIRETAP_REDIS_DB`, `WIRETAP_REDIS_QUEUE`, `WIRETAP_APP_URL`,
-  `WIRETAP_REPLAY_SECRET`.
+- Removed server variables: `WIRETAP_STORAGE_PATH` (now `DUCKDB_PATH`), `WIRETAP_BATCH_SIZE`, `WIRETAP_FLUSH_MS`, `WIRETAP_CONFIG`.
 
 See [Upgrading from 0.1](docs/further/upgrading.md).
 

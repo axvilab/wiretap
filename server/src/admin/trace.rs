@@ -9,12 +9,14 @@ use navis::block::{
     Badge, Bar, Block, Button, Callout, Code, CodeLanguage, Detail, EmptyState, Grid, InputForm, JsonView, Row,
     Section, Text, Waterfall,
 };
-use navis::{Color, Columns, Icon, Look, Page, PageContext, Span as GridSpan};
+use navis::{Color, Columns, Done, Icon, Look, Notice, Page, PageContext, Span as GridSpan};
 use serde::Serialize;
 use serde_json::Value;
 
+use crate::config::Wiretap;
 use crate::http::handlers::traces::{queued_by, queued_jobs};
 use crate::models::User;
+use crate::retry::{self, Retried};
 use crate::telemetry::tree::{self, Item, Node};
 use crate::telemetry::{Language, Span, SpanKind, SpanStatus, Trace};
 
@@ -24,6 +26,11 @@ use crate::telemetry::{Language, Span, SpanKind, SpanStatus, Trace};
 pub struct TraceQuery {
     pub id: Option<String>,
 }
+
+/// What the retry form sends: nothing, the job is in the page's address.
+#[laravel::input]
+#[validate(anyone)]
+pub struct RetryJob {}
 
 /// A row of the time line: a trace, a span, or spans of one N+1 loop drawn as one.
 struct Line<'a> {
@@ -68,6 +75,11 @@ pub async fn trace(cx: PageContext<User>, Query(asked): Query<TraceQuery>) -> na
         .await?;
 
     let root = traces.first().cloned();
+    let failed: Vec<Trace> = traces
+        .iter()
+        .filter(|trace| retry::retryable(trace).is_some() || retry::failed_elsewhere(trace))
+        .cloned()
+        .collect();
     let tree = tree::build(traces, spans);
     let lines = lines(&tree);
     let start = lines
@@ -100,9 +112,19 @@ pub async fn trace(cx: PageContext<User>, Query(asked): Query<TraceQuery>) -> na
     let title = root
         .as_ref()
         .map_or_else(|| format!("Trace {}", short(&trace_id)), heading);
-    let mut page = Page::new(title).add(header(&cx, root.as_ref(), &trace_id));
+    // The lookup also keeps the page's address on what its other forms send: the retry's job.
+    let mut page = Page::new(title).add(header(&cx, root.as_ref(), &trace_id)).add(lookup);
     for warning in warnings(root.as_ref(), &lines) {
         page = page.add(warning);
+    }
+    let asked_retry = cx.query("retry");
+    let set_up = laravel::config().section::<Wiretap>().retrying().is_some();
+    for job in &failed {
+        let asking = asked_retry == Some(job.span_id.as_str());
+        page = page.add(failed_job(job, &trace_id, asking));
+        if asking && set_up && retry::retryable(job).is_some() {
+            page = page.add(InputForm::new().run(retry_job).submit_label("Retry the job"));
+        }
     }
     page = page.add(
         Grid::new(Columns::Three)
@@ -119,9 +141,77 @@ pub async fn trace(cx: PageContext<User>, Query(asked): Query<TraceQuery>) -> na
     Ok(page)
 }
 
+/// A failed job: a button that asks first, the question, or why it can't be retried from here.
+fn failed_job(job: &Trace, trace_id: &str, asking: bool) -> Callout {
+    let callout = Callout::new(format!("Failed job {}", job.name)).icon(Icon::RotateCcw);
+    let Some(uuid) = retry::retryable(job) else {
+        return callout.color(Color::Neutral).description(
+            "Retrying from here is for PHP apps: Laravel Rust and Laravel Go give Wiretap no way to ask the app.",
+        );
+    };
+    let config = laravel::config().section::<Wiretap>().clone();
+    let Some((app_url, _)) = config.retrying() else {
+        return callout.color(Color::Neutral).description(
+            "To retry it from here, set WIRETAP_APP_URL and WIRETAP_REPLAY_SECRET on the server, and the same secret in the app.",
+        );
+    };
+    if asking {
+        return callout.color(Color::Warning).description(format!(
+            "Retry it? The app at {app_url} runs queue:retry {uuid}: the job goes back on its queue with the same payload, so what it does happens again."
+        )).actions([Button::link("Cancel", url_for(trace_id, Some(&job.span_id))).look(Look::Outline)]);
+    }
+    let ask = format!(
+        "{}&retry={}",
+        url_for(trace_id, Some(&job.span_id)),
+        encode(&job.span_id)
+    );
+    callout
+        .color(Color::Danger)
+        .description(format!(
+            "Its last attempt failed. The app keeps it as failed job {uuid}."
+        ))
+        .actions([Button::link("Retry…", ask).icon(Icon::RotateCcw)])
+}
+
+/// Asks the app to retry the job the page's address names, and says what came of it.
+async fn retry_job(cx: PageContext<User>, _input: RetryJob) -> navis::Result<Done> {
+    let (Some(trace_id), Some(span_id)) = (cx.query("id").map(str::to_owned), cx.query("retry").map(str::to_owned))
+    else {
+        return Ok(Done::notice(Notice::new("No job to retry").color(Color::Danger)));
+    };
+    let job = duck::query!("SELECT * FROM traces WHERE trace_id = {trace_id} AND span_id = {span_id}")
+        .select_as::<Trace>()
+        .await?
+        .into_iter()
+        .next();
+    let back = url_for(&trace_id, Some(&span_id));
+    let Some(uuid) = job.as_ref().and_then(retry::retryable) else {
+        return Ok(
+            Done::redirect(back).and_notice(Notice::new("This job can't be retried from here").color(Color::Danger))
+        );
+    };
+    let notice = match retry::retry(uuid).await {
+        Retried::Queued => Notice::new("The job is back on the app's queue").color(Color::Success),
+        Retried::NotFound => Notice::new("The app has no such failed job")
+            .body("It was retried or deleted already.")
+            .color(Color::Warning),
+        Retried::NotConfigured => Notice::new("Retrying isn't set up")
+            .body("Set WIRETAP_APP_URL and WIRETAP_REPLAY_SECRET on the server.")
+            .color(Color::Danger),
+        Retried::Refused(reason) => Notice::new("The app refused the retry")
+            .body(reason)
+            .color(Color::Danger),
+        Retried::Unreachable(error) => Notice::new("The app can't be reached").body(error).color(Color::Danger),
+    };
+    Ok(Done::redirect(back).and_notice(notice))
+}
+
+fn encode(text: &str) -> String {
+    url::form_urlencoded::byte_serialize(text.as_bytes()).collect()
+}
+
 /// The address of a trace's page, with one of its spans picked when given.
 pub fn url_for(trace_id: &str, span: Option<&str>) -> String {
-    let encode = |text: &str| url::form_urlencoded::byte_serialize(text.as_bytes()).collect::<String>();
     let page = navis::url::page::<trace>();
     match span {
         Some(span) => format!("{page}?id={}&span={}", encode(trace_id), encode(span)),
