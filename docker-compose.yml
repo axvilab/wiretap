@@ -68,8 +68,10 @@ services:
     ports:
       - "8000:8000"
 
+  # Starts over until the app has installed vendor/
   worker:
     <<: *app
+    restart: on-failure
     command: php artisan queue:work redis --tries=3
 
   scheduler:
