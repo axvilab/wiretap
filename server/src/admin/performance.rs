@@ -58,10 +58,11 @@ fn routes(since: Timestamp, before: Timestamp) -> Sql {
     .bind(before)
     .push(" AND started_at < ")
     .bind(since)
+    // `+ 0.0` turns the -0 that rounding a small fall gives into 0
     .push(
         " GROUP BY kind, name)
         SELECT md5(now_.kind || ' ' || now_.name) AS key, now_.name AS route, now_.kind, runs, median_ms, p95_ms,
-            max_ms, CASE WHEN before.p95 > 0 THEN round((p95_ms - before.p95) / before.p95 * 100) END AS change,
+            max_ms, CASE WHEN before.p95 > 0 THEN round((p95_ms - before.p95) / before.p95 * 100) + 0.0 END AS change,
             errors, n_plus_one, trace_id, span_id
         FROM now_ LEFT JOIN before ON before.kind = now_.kind AND before.name = now_.name",
     )
