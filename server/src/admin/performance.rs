@@ -4,10 +4,10 @@
 use laravel::prelude::Query;
 use laravel::time::Timestamp;
 use laravel_duckdb::{self as duck, QueryBuilder};
-use navis::block::{Block, Button, Chart, DataTable, Grid, Section, Text};
+use navis::block::{Block, Button, Card, Chart, DataTable, Grid, Section, Text};
 use navis::{
     CanFilter, CanGroup, CanSearch, CanSort, CanTab, CanTotal, Color, Columns, Direction, Icon, Look, Page,
-    PageContext, PageSize, Rows, Screen, Size, Space, Table, TableAsk, TableData,
+    PageContext, PageSize, Rows, Screen, Size, Table, TableAsk, TableData, Weight,
 };
 use navis_duckdb::Sql;
 
@@ -217,17 +217,23 @@ async fn costly(since: Timestamp, limit: i64) -> duck::Result<Vec<QueryRow>> {
 }
 
 /// An item of a short list: what it is, linked, and a few words about it under it.
-pub fn line(label: String, link: String, about: String) -> Grid {
-    Grid::new(Columns::One)
-        .gap(Space::None)
-        .add(Button::link(label, link).look(Look::Plain))
-        .add(
-            Text::new(about)
-                .size(Size::Small)
-                .color(Color::Neutral)
-                .padding_start(Space::Small),
-        )
+pub fn line(label: String, link: String, about: String) -> Card {
+    // A long exception or query wraps; past two lines or so it is cut, whole in the tooltip
+    let mut text = Text::new(super::home::short(&label, LINE_CHARS))
+        .weight(Weight::Medium)
+        .color(Color::Primary);
+    if label.chars().count() > LINE_CHARS {
+        text = text.tooltip(label);
+    }
+    Card::new()
+        .compact()
+        .link(link)
+        .add(text)
+        .add(Text::new(about).size(Size::Small).color(Color::Neutral))
 }
+
+/// About two lines of a half-width card.
+const LINE_CHARS: usize = 120;
 
 /// The N+1 loops as a short list, or a word that there are none.
 pub fn hot_spot_lines(cx: &PageContext<User>, spots: &[HotSpot]) -> Vec<Block> {

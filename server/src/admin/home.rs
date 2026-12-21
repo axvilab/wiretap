@@ -238,7 +238,7 @@ async fn failing_sites() -> laravel::Result<(usize, Vec<(Site, CheckState)>)> {
     Ok((sites.len(), failing))
 }
 
-fn short(text: &str, characters: usize) -> String {
+pub(super) fn short(text: &str, characters: usize) -> String {
     if text.chars().count() > characters {
         text.chars().take(characters - 1).collect::<String>() + "…"
     } else {
