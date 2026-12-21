@@ -61,7 +61,7 @@ pub async fn show(Params(trace_id): Params<String>) -> laravel::Result<Json<Deta
 
 /// A v1 job runs as a trace of its own; the job span of the trace that queued it and the job's
 /// trace share the job's uuid.
-async fn queued_jobs(spans: &[Span]) -> duck::Result<Vec<Trace>> {
+pub async fn queued_jobs(spans: &[Span]) -> duck::Result<Vec<Trace>> {
     let uuids: Vec<String> = spans
         .iter()
         .filter_map(|span| span.attributes.get("job_uuid").and_then(|uuid| uuid.as_str()))
@@ -81,7 +81,7 @@ async fn queued_jobs(spans: &[Span]) -> duck::Result<Vec<Trace>> {
     .await
 }
 
-async fn queued_by(traces: &[Trace]) -> duck::Result<Option<String>> {
+pub async fn queued_by(traces: &[Trace]) -> duck::Result<Option<String>> {
     let Some(uuid) = traces
         .iter()
         .find_map(|trace| trace.attributes.get("job_uuid").and_then(|uuid| uuid.as_str()))

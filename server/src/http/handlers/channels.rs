@@ -16,6 +16,7 @@ pub const TEST_TEXT: &str = "Test notification from Wiretap";
 /// What may be set on a channel. Every field may be left out of an update.
 #[laravel::input(fills = Channel)]
 #[validate(anyone)]
+#[derive(navis::Fields)]
 pub struct ChannelInput {
     #[validate(required, max_length(255))]
     pub name: Sometimes<String>,
@@ -70,6 +71,22 @@ pub async fn show(channel: Channel) -> Json<ChannelView> {
 }
 
 pub async fn store(Valid(input): Valid<ChannelInput>) -> laravel::Result<Created<ChannelView>> {
+    let (name, kind) = check_new(&input)?;
+
+    let channel = create!(Channel { name, kind, ..input }).await?;
+    Ok(Created(channel.into()))
+}
+
+pub async fn update(mut channel: Channel, Valid(input): Valid<ChannelInput>) -> laravel::Result<Json<ChannelView>> {
+    check_change(&channel, &input)?;
+
+    update!(channel { ..input }).await?;
+    Ok(Json(channel.into()))
+}
+
+/// What a new channel needs besides the input's rules: a name, a kind, and what that kind sends
+/// with. Gives the name and the kind.
+pub fn check_new(input: &ChannelInput) -> laravel::Result<(String, ChannelKind)> {
     let mut errors = InvalidInput::new();
     if input.name.is_missing() {
         errors.add("name", "The name field is required.");
@@ -87,12 +104,11 @@ pub async fn store(Valid(input): Valid<ChannelInput>) -> laravel::Result<Created
         given(&input.chat_id),
         given(&input.webhook_url),
     )?;
-
-    let channel = create!(Channel { name, kind, ..input }).await?;
-    Ok(Created(channel.into()))
+    Ok((name, kind))
 }
 
-pub async fn update(mut channel: Channel, Valid(input): Valid<ChannelInput>) -> laravel::Result<Json<ChannelView>> {
+/// The same for a change of `channel`: a secret the input leaves out stays as it is.
+pub fn check_change(channel: &Channel, input: &ChannelInput) -> laravel::Result<()> {
     let kept = |field: &Sometimes<Option<String>>, current: &Option<String>| match field {
         Sometimes::Present(value) => value.clone(),
         Sometimes::Missing => current.clone(),
@@ -102,10 +118,7 @@ pub async fn update(mut channel: Channel, Valid(input): Valid<ChannelInput>) -> 
         kept(&input.token, &channel.token),
         kept(&input.chat_id, &channel.chat_id),
         kept(&input.webhook_url, &channel.webhook_url),
-    )?;
-
-    update!(channel { ..input }).await?;
-    Ok(Json(channel.into()))
+    )
 }
 
 /// Deletes the channel with its alert rules.
@@ -123,7 +136,7 @@ pub async fn test(channel: Channel) -> Response {
 }
 
 /// What each kind of channel needs.
-fn complete(
+pub fn complete(
     kind: ChannelKind,
     token: Option<String>,
     chat_id: Option<String>,
@@ -133,10 +146,10 @@ fn complete(
     match kind {
         ChannelKind::Telegram => {
             if token.is_none() {
-                errors.add("token", "A Telegram channel needs a bot token.");
+                errors.add("token", "A Telegram channel needs its token.");
             }
             if chat_id.is_none() {
-                errors.add("chat_id", "A Telegram channel needs a chat id.");
+                errors.add("chat_id", "A Telegram channel needs its chat id.");
             }
         }
         ChannelKind::Slack | ChannelKind::Teams => {
@@ -149,7 +162,7 @@ fn complete(
 }
 
 /// The last four characters, the rest hidden.
-fn mask_token(token: &str) -> String {
+pub fn mask_token(token: &str) -> String {
     let tail: String = token
         .chars()
         .rev()
@@ -162,7 +175,7 @@ fn mask_token(token: &str) -> String {
 }
 
 /// The scheme and host, the secret path hidden.
-fn mask_url(url: &str) -> String {
+pub fn mask_url(url: &str) -> String {
     match url::Url::parse(url) {
         Ok(url) => format!("{}://{}/****", url.scheme(), url.host_str().unwrap_or_default()),
         Err(_) => "****".to_owned(),

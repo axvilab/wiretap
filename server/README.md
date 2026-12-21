@@ -2,7 +2,8 @@
 
 A Wiretap server written with [Laravel Rust](https://laravel.com/rust) and
 [laravel-duckdb](https://crates.io/crates/laravel-duckdb). It takes traces from apps, stores them in
-DuckDB, and serves them through a read API.
+DuckDB, and shows them in a web interface built with [Navis](https://github.com/axvilab/navis-rs)
+and through a read API.
 
 ## Ports
 
@@ -11,11 +12,30 @@ DuckDB, and serves them through a read API.
 | 9090 | `WIRETAP_INGEST_PORT` | `POST /ingest`: Wiretap's format, v1 (the PHP package) and [v2](docs/ingest-v2.md); heartbeats, see [Monitoring](#monitoring) |
 | 4318 | `WIRETAP_OTLP_PORT` | `POST /v1/traces`: OpenTelemetry over HTTP, protobuf or JSON |
 | 1025 | `WIRETAP_SMTP_PORT` | SMTP: catches the mail apps send, see [Mail](#mail) |
-| 8080 | `WIRETAP_WEB_PORT` | the read API |
+| 8080 | `WIRETAP_WEB_PORT` | the web interface at `/admin`, and the read API |
 
 The ingest ports answer at once and never wait for the database. Payloads wait in memory, then
 on disk in `WIRETAP_SPOOL_PATH`, until they are written; one that can't be read goes to
 `rejected/` there, with the reason in a `.reason` file beside it.
+
+## Web interface
+
+`http://localhost:8080/admin`. Sign in as `admin@wiretap.local` with `WIRETAP_PASSWORD`; the
+server gives that user the password each time it starts. Without `WIRETAP_PASSWORD` the first
+start makes a password up and writes it to the log once. More people get accounts of their own with
+`wiretap navis:user`. Sign-in is limited to 5 tries a minute.
+
+| Page | |
+| --- | --- |
+| What's wrong now | requests, errors and mails of the last 24 hours, and how many sites are up |
+| Trace | a trace by its id: the request, its spans on a time line with N+1 loops, slow queries and duplicates marked, and the span picked with its SQL, its place in the code, its attributes and its exception |
+| Mail | caught mail, newest first, searched by subject and recipient; a mail's headers, its HTML in a sandboxed frame with pictures from other sites off until asked for, its text, its attachments and the raw `.eml` |
+| Sites, Channels, Alerts | the same sites, channels and alert rules as the API, written through the same checks; a site's page shows where each check stands and its uptime, a channel's has "Send a test" |
+| Checks | every check of every site, newest first, filtered by site, check and result |
+
+Secrets of channels show masked here too, and the edit form never fills them in: a box left empty
+keeps the secret saved. Without `APP_KEY`, the key of the sign-in sessions is made once and kept in
+`WIRETAP_KEY_PATH`.
 
 ## Read API
 
@@ -45,12 +65,13 @@ port listens on 127.0.0.1 only.
 | Variable | Default | |
 | --- | --- | --- |
 | `APP_URL` | `http://localhost:8080` in the image | the address people open; other hosts get `400` |
-| `WIRETAP_PASSWORD` | none | the read API's password |
+| `WIRETAP_PASSWORD` | none | the read API's password, and that of `admin@wiretap.local` in the web interface |
 | `WIRETAP_INGEST_KEY` | none | the key apps send as `X-Wiretap-Key` or `Authorization: Bearer` |
 | `WIRETAP_RETENTION_DAYS` | `7` | days of data kept; `0` keeps everything |
 | `WIRETAP_MAX_SIZE` | none | the most the data may take, such as `5GB`; the oldest goes first |
 | `WIRETAP_SAMPLE` | `1` | the share of traces kept, from `0` to `1`; a trace is kept or dropped whole |
 | `WIRETAP_SPOOL_PATH` | `/data/spool` in the image | where payloads wait on disk |
+| `WIRETAP_KEY_PATH` | `/data/app.key` in the image | the key of the sign-in sessions, when `APP_KEY` isn't set |
 | `WIRETAP_INGEST_HOST` | `0.0.0.0` | the address of the ingest ports and the SMTP port |
 | `WIRETAP_MAIL_PATH` | `/data/mail` in the image | where caught mail keeps its files |
 | `WIRETAP_MAIL_MAX_SIZE` | `25MB` | the largest message the SMTP port takes |
@@ -168,7 +189,8 @@ docker run -d -p 8080:8080 -p 9090:9090 -p 4318:4318 -p 1025:1025 -v wiretap-rs:
 ```
 
 The data lives in `/data`: `wiretap.duckdb` for traces, mail and checks, `mail/` for the files of
-caught mail, `wiretap.sqlite` for users, settings, sites, channels and alert rules.
+caught mail, `wiretap.sqlite` for users, settings, sites, channels and alert rules, `app.key` for
+the sign-in sessions.
 
 ## Develop
 

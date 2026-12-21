@@ -14,6 +14,7 @@ use crate::telemetry::{Check, CheckKind};
 /// What may be set on a site. Every field may be left out of an update.
 #[laravel::input(fills = Site)]
 #[validate(anyone)]
+#[derive(navis::Fields)]
 pub struct SiteInput {
     #[validate(required, max_length(255))]
     pub name: Sometimes<String>,
@@ -85,13 +86,7 @@ pub async fn store(Valid(input): Valid<SiteInput>) -> laravel::Result<Created<Si
     let Some(name) = input.name.present().cloned() else {
         laravel::validation::invalid!(name => "The name field is required.");
     };
-    let flag = |field: &Sometimes<bool>| field.present().copied().unwrap_or(false);
-    check_targets(
-        input.url.present().cloned().flatten().as_deref(),
-        flag(&input.uptime),
-        flag(&input.certificate),
-        flag(&input.domain),
-    )?;
+    check_new(&input)?;
 
     let site = create!(Site {
         name,
@@ -103,6 +98,34 @@ pub async fn store(Valid(input): Valid<SiteInput>) -> laravel::Result<Created<Si
 }
 
 pub async fn update(mut site: Site, Valid(input): Valid<SiteInput>) -> laravel::Result<Json<SiteView>> {
+    check_change(&site, &input)?;
+
+    let before = site.clone();
+    update!(site { ..input }).await?;
+    forget_changed(&before, &site).await?;
+
+    Ok(Json(view(site).await?))
+}
+
+/// Deletes the site with its alert rules and its checks.
+pub async fn destroy(site: Site) -> laravel::Result<NoContent> {
+    delete(site).await?;
+    Ok(NoContent)
+}
+
+/// What a new site needs besides the input's rules: a URL its checks can use.
+pub fn check_new(input: &SiteInput) -> laravel::Result<()> {
+    let flag = |field: &Sometimes<bool>| field.present().copied().unwrap_or(false);
+    check_targets(
+        input.url.present().cloned().flatten().as_deref(),
+        flag(&input.uptime),
+        flag(&input.certificate),
+        flag(&input.domain),
+    )
+}
+
+/// The same for a change of `site`: what the input leaves out stays as the site has it.
+pub fn check_change(site: &Site, input: &SiteInput) -> laravel::Result<()> {
     let url = match &input.url {
         Sometimes::Present(url) => url.clone(),
         Sometimes::Missing => site.url.clone(),
@@ -113,12 +136,11 @@ pub async fn update(mut site: Site, Valid(input): Valid<SiteInput>) -> laravel::
         flag(&input.uptime, site.uptime),
         flag(&input.certificate, site.certificate),
         flag(&input.domain, site.domain),
-    )?;
+    )
+}
 
-    let before = site.clone();
-    update!(site { ..input }).await?;
-
-    // A check turned off, or pointed at another URL, starts over.
+/// A check turned off, or pointed at another URL, starts over.
+pub async fn forget_changed(before: &Site, after: &Site) -> laravel::Result<()> {
     let stale: Vec<CheckKind> = [
         CheckKind::Uptime,
         CheckKind::Certificate,
@@ -127,22 +149,20 @@ pub async fn update(mut site: Site, Valid(input): Valid<SiteInput>) -> laravel::
     ]
     .into_iter()
     .filter(|kind| {
-        (before.checks(*kind) && !site.checks(*kind)) || (*kind != CheckKind::Heartbeat && before.url != site.url)
+        (before.checks(*kind) && !after.checks(*kind)) || (*kind != CheckKind::Heartbeat && before.url != after.url)
     })
     .collect();
-    monitor::forget(site.id, &stale).await?;
-
-    Ok(Json(view(site).await?))
+    monitor::forget(after.id, &stale).await
 }
 
 /// Deletes the site with its alert rules and its checks.
-pub async fn destroy(site: Site) -> laravel::Result<NoContent> {
+pub async fn delete(site: Site) -> laravel::Result<()> {
     let id = site.id;
     site.delete().await?;
     duck::query!("DELETE FROM checks WHERE site_id = {id}")
         .execute()
         .await?;
-    Ok(NoContent)
+    Ok(())
 }
 
 /// The site's newest checks, newest first, of one kind or all.
@@ -165,7 +185,7 @@ pub async fn checks(site: Site, Query(query): Query<ChecksQuery>) -> laravel::Re
     Ok(Json(checks))
 }
 
-async fn view(site: Site) -> laravel::Result<SiteView> {
+pub async fn view(site: Site) -> laravel::Result<SiteView> {
     let states = CheckState::query()
         .filter(CheckState::site_id.eq(site.id))
         .get()

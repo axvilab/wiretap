@@ -27,7 +27,8 @@ ENV APP_NAME=Wiretap \
     CACHE_STORE=memory \
     QUEUE_CONNECTION=sync \
     WIRETAP_SPOOL_PATH=/data/spool \
-    WIRETAP_MAIL_PATH=/data/mail
+    WIRETAP_MAIL_PATH=/data/mail \
+    WIRETAP_KEY_PATH=/data/app.key
 VOLUME /data
 EXPOSE 8080 9090 4318 1025
 HEALTHCHECK --interval=10s --timeout=3s CMD curl -fsS http://127.0.0.1:${WIRETAP_WEB_PORT:-8080}/up || exit 1
