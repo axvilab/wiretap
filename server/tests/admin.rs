@@ -61,13 +61,12 @@ async fn the_password_signs_the_admin_in_and_the_api_keeps_its_bearer(app: Appli
         .unwrap();
     assert_eq!(again.password.0, admin.password.0);
 
-    app.get("/admin").await.assert_redirect_contains("/admin/login");
-    app.get("/").await.assert_redirect_to("/admin");
-    app.post("/admin/login")
+    app.get("/").await.assert_redirect_contains("/login");
+    app.post("/login")
         .form(json!({ "email": EMAIL, "password": "wrong" }))
         .await
         .assert_guest();
-    app.post("/admin/login")
+    app.post("/login")
         .form(json!({ "email": EMAIL, "password": "secret" }))
         .await
         .assert_authenticated();
@@ -136,11 +135,11 @@ async fn a_channel_secret_is_written_and_never_shown(app: Application) {
         .assert_invalid(&["token"]);
     // As the browser sends it: the panel's test client leaves password boxes out.
     let admin = admin().await;
-    app.post("/admin/channels")
+    app.post("/channels")
         .acting_as(&admin)
         .form(json!({ "name": "Team", "kind": "telegram", "token": BOT_TOKEN, "chat_id": "-100123" }))
         .await
-        .assert_redirect_to("/admin/channels");
+        .assert_redirect_to("/channels");
     let channel = Channel::query().first().await.unwrap().unwrap();
     assert_eq!(channel.token.as_deref(), Some(BOT_TOKEN));
 
@@ -157,7 +156,7 @@ async fn a_channel_secret_is_written_and_never_shown(app: Application) {
         .assert_see("****wxyz")
         .assert_dont_see(BOT_TOKEN);
     let form = app
-        .get(format!("/admin/channels/{}/edit", channel.id))
+        .get(format!("/channels/{}/edit", channel.id))
         .acting_as(&admin)
         .await;
     form.assert_ok().assert_dont_see(BOT_TOKEN);
@@ -210,7 +209,7 @@ async fn a_trace_shows_its_spans_and_the_one_picked(app: Application) {
     app.tick("wiretap-drain").await.unwrap();
     let admin = admin().await;
 
-    let page = app.get(format!("/admin/trace?id={TRACE_ID}")).acting_as(&admin).await;
+    let page = app.get(format!("/traces/{TRACE_ID}")).acting_as(&admin).await;
     page.assert_ok()
         .assert_see("GET /orders/42")
         .assert_see("N+1 ×6")
@@ -218,23 +217,20 @@ async fn a_trace_shows_its_spans_and_the_one_picked(app: Application) {
         // The exception is picked first, with its stack.
         .assert_see("#0 app/Stock.php(9): take()");
 
-    let picked = app
-        .get(format!("/admin/trace?id={TRACE_ID}&span=q0"))
-        .acting_as(&admin)
-        .await;
+    let picked = app.get(format!("/traces/{TRACE_ID}?span=q0")).acting_as(&admin).await;
     picked
         .assert_ok()
         .assert_see("app/Http/Controllers/OrderController.php:23")
         .assert_see("Together");
 
-    app.get("/admin/trace?id=nothing")
+    app.get("/traces/nothing")
         .acting_as(&admin)
         .await
         .assert_ok()
         .assert_see("No trace has this id");
-    app.get(format!("/admin/trace?id={TRACE_ID}"))
+    app.get(format!("/traces/{TRACE_ID}"))
         .await
-        .assert_redirect_contains("/admin/login");
+        .assert_redirect_contains("/login");
 }
 
 #[laravel::test(app = panel_app)]
@@ -246,16 +242,16 @@ async fn a_mail_shows_its_html_in_a_sandbox(app: Application) {
     app.tick("wiretap-drain").await.unwrap();
     let admin = admin().await;
 
-    let list = app.get("/admin/mails").acting_as(&admin).await;
+    let list = app.get("/mail").acting_as(&admin).await;
     list.assert_ok().assert_see("Your order").assert_see("ann@example.com");
     let id = app.get("/api/mails").await.json()[0]["id"].as_str().unwrap().to_owned();
 
-    let page = app.get(format!("/admin/mails?id={id}")).acting_as(&admin).await;
+    let page = app.get(format!("/mails/{id}")).acting_as(&admin).await;
     page.assert_ok()
         .assert_see("Your order")
         .assert_see("Thanks, plain.")
         .assert_see_html(r#"sandbox="allow-popups allow-popups-to-escape-sandbox""#)
-        .assert_see(&format!("/admin/trace?id={TRACE_ID}"));
+        .assert_see(&format!("/traces/{TRACE_ID}"));
     let html = page.text();
     // The mail is data inside the frame's srcdoc, never markup of the page.
     assert!(!html.contains("<script>alert(1)</script>"));

@@ -13,11 +13,23 @@ mail, queued jobs, views, logs, dumps and exceptions, each with its time.
 
 ## Open a trace
 
-The **Trace** page opens a trace by its id. The id is in:
+A trace's page is at `/traces/{trace_id}`. The lists under **Activity** lead to it:
 
-- a caught mail's page, as **Sent by**, which links to the trace that sent it;
-- the read API: `GET /api/traces` lists the newest traces, `GET /api/traces/{trace_id}` gives one ([read API](../reference/read-api.md));
-- the `traceparent` header your application or its caller sends, which carries the trace id.
+| List | What it shows | Tabs |
+|---|---|---|
+| **Requests** | method, path, status, how long it took, the user, the app, and a flag: **Error**, **N+1**, **Slow queries** or **Duplicate queries** | Errors (5xx), Slow (1 s or more) |
+| **Jobs** | each attempt: the job, its result, attempt, time, queue and error; **Retry…** on a failed job of a PHP app ([Retrying failed jobs](retry.md)) | Failed |
+| **Commands** | artisan commands and scheduled tasks, their exit code and error | Failed |
+| **Logs** | each line logged inside a trace, its level and where it came from | Warnings and errors |
+
+Each list searches as you type, filters by its columns, sorts and pages; the search of Requests finds a trace id too. **Exceptions**
+counts each error once by its class and message and opens the latest trace that had it, and **Queries**, under Performance, does the
+same for each query by its shape and opens its slowest run.
+
+![Requests, newest first, with the N+1 loops and errors flagged](../screenshots/requests.png)
+
+A caught mail's page links to the trace that sent it as **Sent by**, and the read API gives traces too: `GET /api/traces` lists the
+newest, `GET /api/traces/{trace_id}` gives one ([read API](../reference/read-api.md)).
 
 ## The time line
 

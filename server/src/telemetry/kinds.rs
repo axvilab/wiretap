@@ -10,9 +10,8 @@ macro_rules! text_enum {
     ($(#[$meta:meta])* $name:ident { $($variant:ident => $text:literal),+ $(,)? }) => {
         $(#[$meta])*
         #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, laravel::Enum)]
-        #[serde(rename_all = "snake_case")]
         pub enum $name {
-            $($variant),+
+            $(#[serde(rename = $text)] $variant),+
         }
 
         impl $name {
@@ -114,6 +113,40 @@ text_enum!(
         Certificate => "certificate",
         Domain => "domain",
         Heartbeat => "heartbeat",
+    }
+);
+
+text_enum!(
+    /// What went wrong in a request, the worst first: shown in the lists, worked out from the
+    /// trace's columns as it is read.
+    Problem {
+        Error => "error",
+        NPlusOne => "n+1",
+        SlowQueries => "slow_queries",
+        DuplicateQueries => "duplicate_queries",
+    }
+);
+
+text_enum!(
+    /// How a job's attempt ended, whatever words the app's language used for it.
+    JobOutcome {
+        Done => "done",
+        Failed => "failed",
+        Released => "released",
+    }
+);
+
+text_enum!(
+    /// How much a log line matters, as PSR-3 names it; other names are read as the nearest.
+    LogLevel {
+        Debug => "debug",
+        Info => "info",
+        Notice => "notice",
+        Warning => "warning",
+        Error => "error",
+        Critical => "critical",
+        Alert => "alert",
+        Emergency => "emergency",
     }
 );
 

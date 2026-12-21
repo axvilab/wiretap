@@ -10,7 +10,6 @@ use navis::block::{
     Section, Text, Waterfall,
 };
 use navis::{Color, Columns, Done, Icon, Look, Notice, Page, PageContext, Span as GridSpan};
-use serde::Serialize;
 use serde_json::Value;
 
 use crate::config::Wiretap;
@@ -19,13 +18,6 @@ use crate::models::User;
 use crate::retry::{self, Retried};
 use crate::telemetry::tree::{self, Item, Node};
 use crate::telemetry::{Language, Span, SpanKind, SpanStatus, Trace};
-
-/// What the page is asked for: the trace's id.
-#[laravel::query]
-#[derive(Serialize, navis::Fields)]
-pub struct TraceQuery {
-    pub id: Option<String>,
-}
 
 /// What the retry form sends: nothing, the job is in the page's address.
 #[laravel::input]
@@ -40,21 +32,9 @@ struct Line<'a> {
     more: Vec<&'a Span>,
 }
 
-#[navis::page(icon = Icon::Route, label = "Trace")]
-pub async fn trace(cx: PageContext<User>, Query(asked): Query<TraceQuery>) -> navis::Result<Page> {
-    let lookup = InputForm::new()
-        .filters(&asked)
-        .field(TraceQuery::id)
-        .label("Trace id")
-        .placeholder("4bf92f3577b34da6a3ce929d0e0e4736");
-    let Some(trace_id) = asked.id.clone().filter(|id| !id.trim().is_empty()) else {
-        return Ok(Page::new("Trace").add(lookup).add(
-            EmptyState::new("Open a trace by its id")
-                .description("A mail's page links to the trace that sent it.")
-                .icon(Icon::Route),
-        ));
-    };
-
+/// A trace at `/traces/{trace_id}`; `?span=` picks one of its spans.
+#[navis::page(slug = "traces", label = "Trace")]
+pub async fn trace(cx: PageContext<User>, Params(trace_id): Params<String>) -> navis::Result<Page> {
     let traces = duck::query!("SELECT * FROM traces WHERE trace_id = {trace_id} ORDER BY started_at")
         .select_as::<Trace>()
         .await?;
@@ -62,10 +42,14 @@ pub async fn trace(cx: PageContext<User>, Query(asked): Query<TraceQuery>) -> na
         .select_as::<Span>()
         .await?;
     if traces.is_empty() && spans.is_empty() {
-        return Ok(Page::new("Trace").add(lookup).add(
+        return Ok(Page::new("Trace").add(
             EmptyState::new("No trace has this id")
                 .description("It may be older than the data Wiretap keeps.")
-                .icon(Icon::SearchX),
+                .icon(Icon::SearchX)
+                .actions([Button::link(
+                    "All requests",
+                    navis::url::page::<super::requests::requests>(),
+                )]),
         ));
     }
     let jobs = queued_jobs(&spans).await?;
@@ -106,14 +90,14 @@ pub async fn trace(cx: PageContext<User>, Query(asked): Query<TraceQuery>) -> na
 
     let mut waterfall = Waterfall::new(between(start, end));
     for line in &lines {
-        waterfall = waterfall.bar(bar(line, start, &trace_id));
+        let picked = selected.is_some_and(|chosen| std::ptr::eq(chosen, line));
+        waterfall = waterfall.bar(bar(line, start, &trace_id).when(picked, Bar::selected));
     }
 
     let title = root
         .as_ref()
         .map_or_else(|| format!("Trace {}", short(&trace_id)), heading);
-    // The lookup also keeps the page's address on what its other forms send: the retry's job.
-    let mut page = Page::new(title).add(header(&cx, root.as_ref(), &trace_id)).add(lookup);
+    let mut page = Page::new(title).add(header(&cx, root.as_ref(), &trace_id));
     for warning in warnings(root.as_ref(), &lines) {
         page = page.add(warning);
     }
@@ -160,11 +144,7 @@ fn failed_job(job: &Trace, trace_id: &str, asking: bool) -> Callout {
             "Retry it? The app at {app_url} runs queue:retry {uuid}: the job goes back on its queue with the same payload, so what it does happens again."
         )).actions([Button::link("Cancel", url_for(trace_id, Some(&job.span_id))).look(Look::Outline)]);
     }
-    let ask = format!(
-        "{}&retry={}",
-        url_for(trace_id, Some(&job.span_id)),
-        encode(&job.span_id)
-    );
+    let ask = retry_url(trace_id, &job.span_id);
     callout
         .color(Color::Danger)
         .description(format!(
@@ -174,9 +154,8 @@ fn failed_job(job: &Trace, trace_id: &str, asking: bool) -> Callout {
 }
 
 /// Asks the app to retry the job the page's address names, and says what came of it.
-async fn retry_job(cx: PageContext<User>, _input: RetryJob) -> navis::Result<Done> {
-    let (Some(trace_id), Some(span_id)) = (cx.query("id").map(str::to_owned), cx.query("retry").map(str::to_owned))
-    else {
+async fn retry_job(cx: PageContext<User>, Params(trace_id): Params<String>, _input: RetryJob) -> navis::Result<Done> {
+    let Some(span_id) = cx.query("retry").map(str::to_owned) else {
         return Ok(Done::notice(Notice::new("No job to retry").color(Color::Danger)));
     };
     let job = duck::query!("SELECT * FROM traces WHERE trace_id = {trace_id} AND span_id = {span_id}")
@@ -212,11 +191,16 @@ fn encode(text: &str) -> String {
 
 /// The address of a trace's page, with one of its spans picked when given.
 pub fn url_for(trace_id: &str, span: Option<&str>) -> String {
-    let page = navis::url::page::<trace>();
+    let page = navis::url::page_for::<trace>(trace_id);
     match span {
-        Some(span) => format!("{page}?id={}&span={}", encode(trace_id), encode(span)),
-        None => format!("{page}?id={}", encode(trace_id)),
+        Some(span) => format!("{page}?span={}", encode(span)),
+        None => page.into(),
     }
+}
+
+/// The trace's page with its failed job picked, asking whether to retry it.
+pub fn retry_url(trace_id: &str, span_id: &str) -> String {
+    format!("{}&retry={}", url_for(trace_id, Some(span_id)), encode(span_id))
 }
 
 /// The rows of the tree, parents before children; the spans of an N+1 loop under one parent
@@ -367,16 +351,26 @@ fn kind_word(kind: SpanKind) -> &'static str {
 fn color(item: &Item) -> Color {
     match item {
         Item::Trace(trace) if trace.error.is_some() => Color::Danger,
+        Item::Trace(trace) if trace.kind == crate::telemetry::TraceKind::Job => Color::Success,
         Item::Trace(_) => Color::Primary,
         Item::Span(span) if span.status == SpanStatus::Error => Color::Danger,
         Item::Span(span) if flagged(item) && span.kind == SpanKind::Query => Color::Warning,
         Item::Span(span) => match span.kind {
+            // The database
             SpanKind::Query | SpanKind::Transaction | SpanKind::Model => Color::Info,
-            SpanKind::Http | SpanKind::Job | SpanKind::Broadcast => Color::Primary,
-            SpanKind::Mail | SpanKind::Notification => Color::Success,
+            // What leaves the app
+            SpanKind::Http | SpanKind::Mail | SpanKind::Notification | SpanKind::Broadcast => Color::Primary,
+            // The queue
+            SpanKind::Job => Color::Success,
             SpanKind::Exception => Color::Danger,
-            SpanKind::Log | SpanKind::Dump | SpanKind::Validation => Color::Warning,
-            SpanKind::Cache | SpanKind::View | SpanKind::Auth | SpanKind::Gate => Color::Neutral,
+            // The app's own work
+            SpanKind::Log
+            | SpanKind::Dump
+            | SpanKind::Validation
+            | SpanKind::Cache
+            | SpanKind::View
+            | SpanKind::Auth
+            | SpanKind::Gate => Color::Neutral,
         },
     }
 }

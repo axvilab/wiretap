@@ -1,11 +1,19 @@
-//! The web interface: a Navis panel at `/admin` of the web port, beside the read API under `/api`;
-//! `/` leads to it.
+//! The web interface: a Navis panel at the root of the web port, beside the read API under `/api`.
+//! The addresses of the panel at `/admin`, as it was before, lead to the same pages.
 
 pub mod alerts;
 pub mod channels;
 pub mod checks;
+pub mod commands;
+pub mod exceptions;
 pub mod home;
+pub mod jobs;
+pub mod logs;
 pub mod mails;
+pub mod performance;
+pub mod period;
+pub mod queries;
+pub mod requests;
 pub mod sign_in;
 pub mod sites;
 pub mod trace;
@@ -17,6 +25,9 @@ use navis::{Icon, MenuGroup, NewUser, Panel};
 
 use crate::models::User;
 
+/// What the apps did: requests, jobs, commands and their log.
+pub const ACTIVITY: MenuGroup = MenuGroup::new("Activity").icon(Icon::Activity).sort(0);
+
 /// Sites, where their alerts go, and which ones they send.
 pub const WATCHING: MenuGroup = MenuGroup::new("Watching").icon(Icon::Radar).sort(1);
 
@@ -25,6 +36,7 @@ const MARK: &str = r##"<svg viewBox="0 0 34 34" aria-hidden="true"><rect width="
 
 pub fn panel() -> Panel<User> {
     Panel::<User>::new()
+        .path("/")
         .brand("Wiretap")
         .mark(MARK)
         .theme(Theme::new().primary("#7c3aed"))

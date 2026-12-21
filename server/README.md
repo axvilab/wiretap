@@ -13,7 +13,7 @@ adapters send is [format v2](docs/ingest-v2.md).
 
 | Port | Variable | What |
 | --- | --- | --- |
-| 8080 | `WIRETAP_WEB_PORT` | the web interface at `/admin`, the read API under `/api`, `/up` |
+| 8080 | `WIRETAP_WEB_PORT` | the web interface, the read API under `/api`, `/up` |
 | 9090 | `WIRETAP_INGEST_PORT` | `POST /ingest`: Wiretap's format, v1 and v2; `/heartbeat/{token}` |
 | 4318 | `WIRETAP_OTLP_PORT` | `POST /v1/traces`: OpenTelemetry over HTTP, protobuf or JSON |
 | 1025 | `WIRETAP_SMTP_PORT` | SMTP: catches the mail apps send |

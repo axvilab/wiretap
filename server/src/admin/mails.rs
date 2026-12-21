@@ -1,6 +1,7 @@
 //! Caught mail: the list, newest first, and one mail with its headers, its HTML drawn in a
 //! sandbox, its text and its files.
 
+use laravel::prelude::Params;
 use laravel::time::Timestamp;
 use laravel_duckdb as duck;
 use navis::block::{Badge, Block, Button, Code, DataTable, Detail, EmptyState, Grid, HtmlPreview, Row, Section, Text};
@@ -103,14 +104,17 @@ impl TableData for Mails {
 impl CanSearch for Mails {}
 impl CanSort for Mails {}
 
-/// The list of caught mail, or one mail when the address names it.
-#[navis::page(icon = Icon::Mail, label = "Mail", sort = 1)]
-pub async fn mails(cx: PageContext<User>) -> navis::Result<Page> {
-    let Some(id) = cx.query("id").map(str::to_owned) else {
-        return Ok(Page::new("Mail")
-            .description("Every mail the apps sent to the SMTP port, newest first")
-            .add(DataTable::<Mails>::new()));
-    };
+/// The list of caught mail.
+#[navis::page(slug = "mail", icon = Icon::Mail, label = "Mail", sort = 3)]
+pub async fn mails(_cx: PageContext<User>) -> navis::Result<Page> {
+    Ok(Page::new("Mail")
+        .description("Every mail the apps sent, newest first")
+        .add(DataTable::<Mails>::new()))
+}
+
+/// One mail, at `/mails/{id}`.
+#[navis::page(slug = "mails", label = "Mail")]
+pub async fn one_mail(cx: PageContext<User>, Params(id): Params<String>) -> navis::Result<Page> {
     let found = if mail::is_id(&id) {
         duck::query!("SELECT * FROM mails WHERE id = {id}")
             .select_one_as::<Mail>()
@@ -132,8 +136,7 @@ pub async fn mails(cx: PageContext<User>) -> navis::Result<Page> {
 
 /// The address of a mail's page.
 pub fn url_for(id: &str) -> String {
-    let id: String = url::form_urlencoded::byte_serialize(id.as_bytes()).collect();
-    format!("{}?id={id}", navis::url::page::<mails>())
+    navis::url::page_for::<one_mail>(id).into()
 }
 
 fn one(cx: &PageContext<User>, mail: &Mail, images: bool) -> Page {
@@ -176,7 +179,7 @@ fn one(cx: &PageContext<User>, mail: &Mail, images: bool) -> Page {
         let switch = if images {
             Button::link("Hide pictures", url_for(&mail.id)).look(Look::Outline)
         } else {
-            Button::link("Show pictures", format!("{}&images=1", url_for(&mail.id)))
+            Button::link("Show pictures", format!("{}?images=1", url_for(&mail.id)))
                 .look(Look::Outline)
                 .tooltip("Pictures from other sites tell them the mail was opened")
         };

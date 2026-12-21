@@ -63,7 +63,7 @@ async fn failed_job(app: &Application, language: &str) {
 }
 
 fn page(retry: bool) -> String {
-    let mut url = format!("/admin/trace?id={TRACE_ID}&span=job1");
+    let mut url = format!("/traces/{TRACE_ID}?span=job1");
     if retry {
         url.push_str("&retry=job1");
     }
@@ -101,7 +101,7 @@ async fn a_failed_php_job_is_retried_after_the_question(app: Application) {
         .acting_as(&admin)
         .form([("_form", "retry_job")])
         .await;
-    sent.assert_redirect_contains(&format!("/admin/trace?id={TRACE_ID}&span=job1"));
+    sent.assert_redirect_contains(&format!("/traces/{TRACE_ID}?span=job1"));
     http.assert_sent_count(1);
     http.assert_sent(|request: &Request| {
         request.url() == "http://shop.test/_wiretap/retry-job"

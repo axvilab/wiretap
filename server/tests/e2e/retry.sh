@@ -26,13 +26,13 @@ done
 [ -n "$job" ] || fail "no trace of the failed job"
 read -r trace_id span_id <<<"$job"
 
-login=$(curl -fsS -c "$JAR" -b "$JAR" "$WEB/admin/login")
-curl -fsS -o /dev/null -c "$JAR" -b "$JAR" "$WEB/admin/login" \
+login=$(curl -fsS -c "$JAR" -b "$JAR" "$WEB/login")
+curl -fsS -o /dev/null -c "$JAR" -b "$JAR" "$WEB/login" \
     --data-urlencode "_token=$(token <<<"$login")" \
     --data-urlencode "email=admin@wiretap.local" \
     --data-urlencode "password=$WIRETAP_PASSWORD"
 
-page="$WEB/admin/trace?id=$trace_id&span=$span_id"
+page="$WEB/traces/$trace_id?span=$span_id"
 curl -fsS -b "$JAR" "$page" | grep -q 'Retry…' || fail "the failed job offers no retry"
 pass "the failed job offers a retry"
 
