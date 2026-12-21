@@ -1,41 +1,46 @@
 ---
 title: Traces
-summary: Read everything one request, job or command did, with repeated and slow queries marked.
+summary: Read everything one request, job, command or scheduled task did, with N+1 loops, duplicate and slow queries marked.
 order: 1
 ---
 
 # Traces
 
-Each request, job, command and scheduled task is a trace: all that happened while it ran, in order, with the time.
+A trace is one request, job, command or scheduled task and everything it did while it ran: queries, cache calls, outgoing HTTP calls,
+mail, queued jobs, views, logs, dumps and exceptions, each with its time.
 
-![A request with its queries and views, and a warning about a repeated query](images/trace.webp)
+![A request on the time line, its N+1 loop marked, and the query picked with its SQL and attributes](../screenshots/trace.png)
 
-A trace has the queries, the cache, the jobs it started, the emails, calls to other services, the views and the errors. So the question "what
-does this page really do" has one place to look.
+## Open a trace
 
-## Warnings
+The **Trace** page opens a trace by its id. The id is in:
 
-| Warning | When |
+- a caught mail's page, as **Sent by**, which links to the trace that sent it;
+- the read API: `GET /api/traces` lists the newest traces, `GET /api/traces/{trace_id}` gives one ([read API](../reference/read-api.md));
+- the `traceparent` header your application or its caller sends, which carries the trace id.
+
+## The time line
+
+Each row is a span on a time line, nested under the span that made it. A job queued by a request is drawn under it with the spans of its
+own run, and **Linked** lists the jobs it queued, the mail it sent and the trace that queued it.
+
+![A request that queued two jobs: their queries, the mail one sent, and a duplicate query picked](../screenshots/trace-jobs.png)
+
+Pick a row to see it on the right: a query's SQL, the file and line that ran it and its attributes; an exception's class, message and
+stack.
+
+## What is marked
+
+| Mark | When |
 |---|---|
-| N+1 | the same query with other values again and again, as in a loop |
-| duplicate query | the same query with the same values more than once |
-| slow query | longer than 100 ms |
-| slow request | longer than a second |
+| **N+1 ×n** | the same `SELECT` from the same place ran 5 or more times with different values; the rows are drawn as one, and a warning above the time line says which query to load at once |
+| **duplicate** | the same `SELECT` with the same values ran again in the trace |
+| **slow** | a query took 100 ms or more |
+| **Error** | the trace ended with an error; its message is shown above the time line |
 
-They show in the list too. The last two limits are yours to change on the Settings page.
+Queries are compared with their values taken out, so `where id = 1` and `where id = 2` are the same query.
 
-## Find the slow ones
+## How long data is kept
 
-**Performance** has the ten slowest addresses and the ten slowest queries, and leads from each to a trace. **Dashboard** shows requests, errors and times
-for the last minute or up to seven days.
-
-## The pages
-
-| Page | What is there |
-|---|---|
-| Activity | everything, as it happens |
-| Requests, Commands, Schedule, Jobs | one kind, with filters |
-| Exceptions | traces that ended badly |
-| Mail, Notifications, Broadcasts, Logs | what was sent and written |
-| Monitoring | [your sites](monitoring.md) |
-| Settings | limits, how long data is kept, how much there is |
+Seven days, or `WIRETAP_RETENTION_DAYS`, and no more than `WIRETAP_MAX_SIZE` when that is set: the oldest goes first.
+See [Configuration](../reference/configuration.md#the-server).

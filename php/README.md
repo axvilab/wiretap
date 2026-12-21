@@ -33,14 +33,16 @@ The value appears in Wiretap, and the page stays as it was.
 ## Documentation
 
 - [What is collected](https://github.com/axvilab/wiretap/blob/master/docs/guide/collecting.md): turn kinds off, leave out the noise, hide private fields
-- [Retry a failed job](https://github.com/axvilab/wiretap/blob/master/docs/guide/replay.md)
-- [Settings](https://github.com/axvilab/wiretap/blob/master/docs/reference/settings.md#the-package)
+- [Settings](https://github.com/axvilab/wiretap/blob/master/docs/reference/configuration.md#php)
+- [Upgrading from 0.1](https://github.com/axvilab/wiretap/blob/master/docs/further/upgrading.md)
 - [Every page](https://github.com/axvilab/wiretap/blob/master/docs/index.md)
 
 ## Testing
 
+From the repository's root, which holds the package's `composer.json`:
+
 ```bash
-composer test
+composer update && composer test
 ```
 
 ## License
