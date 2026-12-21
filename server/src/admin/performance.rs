@@ -4,13 +4,14 @@
 use laravel::prelude::Query;
 use laravel::time::Timestamp;
 use laravel_duckdb::{self as duck, QueryBuilder};
-use navis::block::{Block, Button, Card, Chart, DataTable, Grid, Section, Text};
+use navis::block::{Block, Button, Card, Chart, CodeLanguage, DataTable, Grid, Section, Text};
 use navis::{
     CanFilter, CanGroup, CanSearch, CanSort, CanTab, CanTotal, Color, Columns, Direction, Icon, Look, Page,
     PageContext, PageSize, Rows, Screen, Size, Table, TableAsk, TableData, Weight,
 };
 use navis_duckdb::Sql;
 
+use super::home::short;
 use super::period::{self, Period, PeriodQuery};
 use super::queries::{self, QueryRow};
 use crate::models::User;
@@ -80,6 +81,7 @@ impl TableData for Routes {
         table
             .column(RouteRow::route)
             .label("Route or job")
+            .code(CodeLanguage::Text)
             .searchable()
             .sortable()
             .column(RouteRow::kind)
@@ -109,10 +111,14 @@ impl TableData for Routes {
             .sortable()
             .visible_from(Screen::Laptop)
             .column(RouteRow::errors)
+            .badge()
+            .color_by(|row: &RouteRow| (row.errors > 0).then_some(Color::Danger))
             .sortable()
             .visible_from(Screen::Laptop)
             .column(RouteRow::n_plus_one)
             .label("With N+1")
+            .badge()
+            .color_by(|row: &RouteRow| (row.n_plus_one > 0).then_some(Color::Warning))
             .sortable()
             .visible_from(Screen::Desktop)
             .filter(RouteRow::kind)
@@ -219,10 +225,17 @@ async fn costly(since: Timestamp, limit: i64) -> duck::Result<Vec<QueryRow>> {
 
 /// An item of a short list: what it is, linked, and a few words about it under it.
 pub fn line(label: String, link: String, about: String) -> Card {
+    item(Text::new(short(&label, LINE_CHARS)), label, link, about)
+}
+
+/// A [`line`] of code: a query, a class.
+pub fn code_line(label: String, link: String, about: String) -> Card {
+    item(Text::new(short(&label, LINE_CHARS)).mono(), label, link, about)
+}
+
+fn item(text: Text, label: String, link: String, about: String) -> Card {
     // A long exception or query wraps; past two lines or so it is cut, whole in the tooltip
-    let mut text = Text::new(super::home::short(&label, LINE_CHARS))
-        .weight(Weight::Medium)
-        .color(Color::Primary);
+    let mut text = text.weight(Weight::Medium).color(Color::Primary);
     if label.chars().count() > LINE_CHARS {
         text = text.tooltip(label);
     }
@@ -248,7 +261,7 @@ pub fn hot_spot_lines(cx: &PageContext<User>, spots: &[HotSpot]) -> Vec<Block> {
                 .location
                 .as_deref()
                 .map_or_else(String::new, |at| format!(" · {at}"));
-            line(
+            code_line(
                 spot.query.clone(),
                 super::trace::url_for(&spot.trace_id, Some(&spot.span_id)),
                 format!(
@@ -294,7 +307,7 @@ pub async fn performance(cx: PageContext<User>, Query(chosen): Query<PeriodQuery
         slowest = slowest.add(Text::new("No queries in this period."));
     }
     for query in &costly {
-        slowest = slowest.add(line(
+        slowest = slowest.add(code_line(
             query.query.clone(),
             super::trace::url_for(&query.trace_id, Some(&query.span_id)),
             format!("{} ms together · {} times", cx.number(query.total_ms, 0), query.times),

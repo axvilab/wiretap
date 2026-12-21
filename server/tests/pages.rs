@@ -119,7 +119,12 @@ async fn requests_list_with_tabs_and_search(app: Application) {
         .assert_see("/checkout")
         .assert_see("/archive")
         .assert_see("N+1")
-        .assert_see(&format!("/traces/{ORDER}?span=root"));
+        .assert_see(&format!("/traces/{ORDER}?span=root"))
+        // The method and the status say by their colour what they are.
+        .assert_see(r#"data-color="success">GET</span>"#)
+        .assert_see(r#"data-color="warning">POST</span>"#)
+        .assert_see(r#"data-color="success">200</span>"#)
+        .assert_see(r#"data-color="danger">500</span>"#);
     app.get("/requests?tab=errors")
         .acting_as(&admin)
         .await
@@ -154,7 +159,10 @@ async fn jobs_list_offers_a_retry_of_a_failed_php_job(app: Application) {
         .await
         .assert_ok()
         .assert_see("App\\Jobs\\SendInvoice")
-        .assert_see("SyncStock");
+        .assert_see("SyncStock")
+        // Only an attempt after the first stands out.
+        .assert_see(r#"data-color="warning">3</span>"#)
+        .assert_see(r#"<span class="nv-cell-text">1</span>"#);
     let failed = app.get("/jobs?tab=failed").acting_as(&admin).await;
     failed
         .assert_ok()
@@ -174,7 +182,10 @@ async fn commands_and_tasks_list(app: Application) {
         .await
         .assert_ok()
         .assert_see("inspire")
-        .assert_see("reports:send");
+        .assert_see("reports:send")
+        // An exit code other than 0 stands out.
+        .assert_see(r#"data-color="gray">0</span>"#)
+        .assert_see(r#"data-color="danger">1</span>"#);
     app.get("/commands?tab=failed")
         .acting_as(&admin)
         .await
@@ -207,6 +218,8 @@ async fn queries_are_grouped_by_their_shape(app: Application) {
     let page = app.get("/queries").acting_as(&admin).await;
     page.assert_ok()
         .assert_see("select * from products where id = ?")
+        .assert_see(r#"<span class="nv-code-keyword">select</span>"#)
+        .assert_see(r#"data-color="warning">N+1</span>"#)
         .assert_see("app/Http/Controllers/OrderController.php:23")
         // The slowest of the six opens: the last one, 7 ms.
         .assert_see(&format!("/traces/{ORDER}?span=q5"));

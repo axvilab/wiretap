@@ -2,7 +2,7 @@
 
 use laravel::time::Timestamp;
 use laravel_duckdb as duck;
-use navis::block::DataTable;
+use navis::block::{CodeLanguage, DataTable};
 use navis::{
     CanFilter, CanGroup, CanSearch, CanSort, CanTab, CanTotal, Color, Direction, Icon, Page, PageContext, PageSize,
     Rows, Screen, Table, TableAsk, TableData,
@@ -44,6 +44,27 @@ const REQUESTS: &str = "SELECT trace_id || '/' || span_id AS key, trace_id, span
         service, started_at
     FROM traces WHERE kind = 'request'";
 
+/// The colour of an HTTP method: what reads is green, what changes or deletes stands out.
+fn method_color(method: &str) -> Color {
+    match method {
+        "GET" => Color::Success,
+        "POST" => Color::Warning,
+        "PUT" | "PATCH" => Color::Info,
+        "DELETE" => Color::Danger,
+        _ => Color::Neutral,
+    }
+}
+
+/// The colour of an HTTP status, by its hundred.
+pub fn status_color(status: i32) -> Color {
+    match status {
+        500.. => Color::Danger,
+        400..500 => Color::Warning,
+        200..300 => Color::Success,
+        _ => Color::Neutral,
+    }
+}
+
 #[derive(Default)]
 pub struct Requests;
 
@@ -56,13 +77,19 @@ impl TableData for Requests {
         table
             // The path first, so a card on a phone is headed by it
             .column(RequestRow::path)
+            .code(CodeLanguage::Text)
             .searchable()
             .sortable()
             .column(RequestRow::method)
+            .badge()
+            .color_by(|row: &RequestRow| method_color(row.method.as_deref().unwrap_or_default()))
             .column(RequestRow::route)
+            .code(CodeLanguage::Text)
             .searchable()
             .hidden_by_default()
             .column(RequestRow::status)
+            .badge()
+            .color_by(|row: &RequestRow| row.status.map(status_color))
             .sortable()
             .searchable()
             .column(RequestRow::duration_ms)
@@ -86,6 +113,7 @@ impl TableData for Requests {
             .visible_from(Screen::Desktop)
             .column(RequestRow::trace_id)
             .label("Trace id")
+            .code(CodeLanguage::Text)
             .searchable()
             .hidden_by_default()
             .column(RequestRow::started_at)

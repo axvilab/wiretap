@@ -9,7 +9,7 @@ use navis::{Color, Columns, Icon, Page, PageContext};
 
 use super::exceptions::{EXCEPTIONS, ExceptionRow};
 use super::jobs::{JOBS, JobRow};
-use super::performance::{self, hot_spot_lines, hot_spots, line};
+use super::performance::{self, code_line, hot_spot_lines, hot_spots, line};
 use super::period::{self, PeriodQuery, ago};
 use crate::models::{CheckState, Site, User};
 
@@ -198,7 +198,7 @@ pub async fn home(cx: PageContext<User>, Query(chosen): Query<PeriodQuery>) -> n
         failed = failed.add(Text::new("No job failed in this period."));
     }
     for job in &jobs {
-        failed = failed.add(line(
+        failed = failed.add(code_line(
             job.name.clone(),
             super::trace::url_for(&job.trace_id, Some(&job.span_id)),
             format!(

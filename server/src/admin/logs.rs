@@ -2,7 +2,7 @@
 
 use laravel::time::Timestamp;
 use laravel_duckdb as duck;
-use navis::block::DataTable;
+use navis::block::{CodeLanguage, DataTable};
 use navis::{
     CanFilter, CanGroup, CanSearch, CanSort, CanTab, CanTotal, Color, Direction, Icon, Page, PageContext, PageSize,
     Rows, Screen, Table, TableAsk, TableData,
@@ -63,6 +63,7 @@ impl TableData for Logs {
             .wrap()
             .column(LogRow::location)
             .label("From")
+            .code(CodeLanguage::Text)
             .searchable()
             .visible_from(Screen::Laptop)
             .column(LogRow::started_at)

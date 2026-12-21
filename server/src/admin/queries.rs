@@ -3,16 +3,17 @@
 
 use laravel::prelude::Query;
 use laravel_duckdb as duck;
-use navis::block::DataTable;
+use navis::block::{CodeLanguage, DataTable};
 use navis::{
-    CanFilter, CanGroup, CanSearch, CanSort, CanTab, CanTotal, Direction, Icon, Page, PageContext, PageSize, Rows,
-    Screen, Table, TableAsk, TableData, Width,
+    CanFilter, CanGroup, CanSearch, CanSort, CanTab, CanTotal, Color, Direction, Icon, Length, Page, PageContext,
+    PageSize, Rows, Screen, Table, TableAsk, TableData,
 };
 use navis_duckdb::Sql;
 
 use super::performance::performance;
 use super::period::{self, Period, PeriodQuery};
 use crate::models::User;
+use crate::telemetry::QueryFlag;
 
 /// Queries of one shape.
 #[derive(Clone, Debug, duck::FromRow, navis::TableRow)]
@@ -30,6 +31,7 @@ pub struct QueryRow {
     pub traces: i64,
     pub n_plus_one: bool,
     pub slow: i64,
+    pub flag: Option<QueryFlag>,
     /// The trace of its slowest run.
     pub trace_id: String,
     pub span_id: String,
@@ -41,6 +43,7 @@ pub const GROUPED_START: &str = "SELECT md5(query) AS key, query, count(*) AS ti
         avg(duration_ms) AS avg_ms, max(duration_ms) AS max_ms, mode(location) AS location,
         count(DISTINCT trace_id) AS traces, bool_or(n_plus_one) AS n_plus_one,
         count(*) FILTER (WHERE slow) AS slow,
+        CASE WHEN bool_or(n_plus_one) THEN 'n+1' WHEN bool_or(slow) THEN 'slow' END AS flag,
         arg_max(trace_id, duration_ms) AS trace_id, arg_max(span_id, duration_ms) AS span_id
     FROM (SELECT coalesce(fingerprint, name) AS query, duration_ms, location, trace_id, span_id,
             coalesce(TRY_CAST(json_extract(attributes, '$.n_plus_one') AS BOOLEAN), false) AS n_plus_one,
@@ -64,8 +67,9 @@ impl TableData for Queries {
     fn table(table: Table<Queries>) -> Table<Queries> {
         table
             .column(QueryRow::query)
+            .code(CodeLanguage::Sql)
             .searchable()
-            .width(Width::Fr(3))
+            .width(Length::percent(45))
             .wrap()
             .limit(300)
             .column(QueryRow::times)
@@ -89,15 +93,19 @@ impl TableData for Queries {
             .column(QueryRow::traces)
             .label("In")
             .sortable()
-            .visible_from(Screen::Laptop)
+            .hidden_by_default()
             .column(QueryRow::location)
             .label("From")
+            .code(CodeLanguage::Text)
             .searchable()
-            .visible_from(Screen::Laptop)
-            .column(QueryRow::n_plus_one)
-            .label("N+1")
-            .visible_from(Screen::Desktop)
-            .filter(QueryRow::n_plus_one)
+            // On a narrower window it would take the query's room
+            .visible_from(Screen::Wide)
+            .column(QueryRow::flag)
+            .label("Flag")
+            .badge()
+            .color_for(QueryFlag::NPlusOne, Color::Warning)
+            .color_for(QueryFlag::Slow, Color::Warning)
+            .filter(QueryRow::flag)
             .filter(QueryRow::times)
             .filter(QueryRow::max_ms)
             .tab("N+1", "n_plus_one")

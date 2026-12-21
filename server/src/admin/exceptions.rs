@@ -3,7 +3,7 @@
 
 use laravel::time::Timestamp;
 use laravel_duckdb::{self as duck, QueryBuilder};
-use navis::block::{Badge, DataTable};
+use navis::block::{Badge, CodeLanguage, DataTable};
 use navis::{
     CanFilter, CanGroup, CanSearch, CanSort, CanTab, CanTotal, Color, Direction, Icon, Page, PageContext, PageSize,
     Rows, Screen, Table, TableAsk, TableData,
@@ -59,16 +59,23 @@ impl TableData for Exceptions {
         table
             .column(ExceptionRow::class)
             .label("Error")
+            .code(CodeLanguage::Text)
             .searchable()
             .sortable()
             .column(ExceptionRow::message)
             .searchable()
             .wrap()
+            .computed("new", |row: &ExceptionRow| row.new_today.then(|| "New".to_owned()))
+            .badge()
+            .color_by(|_: &ExceptionRow| Color::Danger)
+            .tooltip(|row: &ExceptionRow| row.new_today.then(|| "First seen in the last 24 hours".to_owned()))
             .column(ExceptionRow::times)
             .sortable()
             .footer_sum()
             .column(ExceptionRow::location)
             .label("Where")
+            .code(CodeLanguage::Text)
+            .wrap()
             .searchable()
             .visible_from(Screen::Laptop)
             .column(ExceptionRow::last_seen)
@@ -79,7 +86,7 @@ impl TableData for Exceptions {
             .label("First")
             .since()
             .sortable()
-            .visible_from(Screen::Tablet)
+            .visible_from(Screen::Wide)
             .filter(ExceptionRow::class)
             .filter(ExceptionRow::last_seen)
             .filter(ExceptionRow::first_seen)

@@ -6,12 +6,13 @@ use laravel::time::Timestamp;
 use laravel_duckdb as duck;
 use navis::block::DataTable;
 use navis::{
-    CanFilter, CanSort, Direction, FilterValue, Icon, Page, PageContext, PageSize, Rows, Table, TableAsk, TableData,
+    CanFilter, CanSort, Color, Direction, FilterValue, Icon, Page, PageContext, PageSize, Rows, Table, TableAsk,
+    TableData,
 };
 
 use super::sites::Sites;
 use crate::models::{Site, User};
-use crate::telemetry::CheckKind;
+use crate::telemetry::{CheckKind, CheckResult};
 
 /// One check, with its site's name.
 #[derive(Clone, Debug, navis::TableRow)]
@@ -21,7 +22,7 @@ pub struct CheckRow {
     pub site_id: i64,
     pub site: String,
     pub kind: CheckKind,
-    pub ok: bool,
+    pub result: CheckResult,
     pub took_ms: Option<f64>,
     pub detail: Option<String>,
     pub checked_at: Timestamp,
@@ -52,8 +53,10 @@ impl TableData for SiteChecks {
             .column(CheckRow::kind)
             .label("Check")
             .badge()
-            .column(CheckRow::ok)
-            .label("Passed")
+            .column(CheckRow::result)
+            .badge()
+            .color_for(CheckResult::Passed, Color::Success)
+            .color_for(CheckResult::Failed, Color::Danger)
             .column(CheckRow::took_ms)
             .label("Took, ms")
             .numeric(1)
@@ -67,7 +70,7 @@ impl TableData for SiteChecks {
             .sortable()
             .filter(CheckRow::site)
             .filter(CheckRow::kind)
-            .filter(CheckRow::ok)
+            .filter(CheckRow::result)
             .default_sort(CheckRow::checked_at, Direction::Descending)
             .page_sizes([PageSize::Rows(25), PageSize::Rows(100)])
             .per_page(PageSize::Rows(25))
@@ -101,8 +104,9 @@ impl TableData for SiteChecks {
         };
         let any_kind = kinds.is_empty();
         let kinds = if any_kind { vec![String::new()] } else { kinds };
-        let ok: Option<bool> = match ask.filter(CheckRow::ok) {
-            Some(FilterValue::Is(ok)) => Some(ok),
+        // Both ticked is any, as none is.
+        let ok: Option<bool> = match ask.filter(CheckRow::result) {
+            Some(FilterValue::OneOf(results)) if results.len() == 1 => Some(results.contains(&CheckResult::Passed)),
             _ => None,
         };
         let any_ok = ok.is_none();
@@ -153,7 +157,11 @@ impl TableData for SiteChecks {
                 site_id: check.site_id,
                 site: names.get(&check.site_id).cloned().unwrap_or_default(),
                 kind: check.kind,
-                ok: check.ok,
+                result: if check.ok {
+                    CheckResult::Passed
+                } else {
+                    CheckResult::Failed
+                },
                 took_ms: check.duration_ms,
                 detail: check.detail,
                 checked_at: check.checked_at,

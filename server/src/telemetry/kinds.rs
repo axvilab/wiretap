@@ -128,6 +128,22 @@ text_enum!(
 );
 
 text_enum!(
+    /// What is wrong with a query, over all its runs: shown in the list of queries.
+    QueryFlag {
+        NPlusOne => "n+1",
+        Slow => "slow",
+    }
+);
+
+text_enum!(
+    /// How a site's check ended, as the list of checks shows it.
+    CheckResult {
+        Passed => "passed",
+        Failed => "failed",
+    }
+);
+
+text_enum!(
     /// How a job's attempt ended, whatever words the app's language used for it.
     JobOutcome {
         Done => "done",
