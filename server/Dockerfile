@@ -31,5 +31,5 @@ ENV APP_NAME=Wiretap \
     WIRETAP_KEY_PATH=/data/app.key
 VOLUME /data
 EXPOSE 8080 9090 4318 1025
-HEALTHCHECK --interval=10s --timeout=3s CMD curl -fsS http://127.0.0.1:${WIRETAP_WEB_PORT:-8080}/up || exit 1
+HEALTHCHECK --interval=10s --timeout=3s --start-period=30s CMD curl -fsS http://127.0.0.1:${WIRETAP_WEB_PORT:-8080}/up || exit 1
 CMD ["sh", "-c", "wiretap migrate --force && exec wiretap serve"]
