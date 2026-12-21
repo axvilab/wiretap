@@ -159,7 +159,10 @@ async fn jobs_list_offers_a_retry_of_a_failed_php_job(app: Application) {
         .await
         .assert_ok()
         .assert_see("App\\Jobs\\SendInvoice")
-        .assert_see("SyncStock");
+        .assert_see("SyncStock")
+        // Only an attempt after the first stands out.
+        .assert_see(r#"data-color="warning">3</span>"#)
+        .assert_see(r#"<span class="nv-cell-text">1</span>"#);
     let failed = app.get("/jobs?tab=failed").acting_as(&admin).await;
     failed
         .assert_ok()

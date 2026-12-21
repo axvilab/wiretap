@@ -3,9 +3,10 @@
 use laravel::time::Timestamp;
 use laravel_duckdb as duck;
 use navis::block::{CodeLanguage, DataTable};
+use navis::kind::{CellContent, CellContext, CellValue, ColumnKind};
 use navis::{
-    CanFilter, CanGroup, CanSearch, CanSort, CanTab, CanTotal, Color, Direction, Icon, Page, PageContext, PageSize,
-    Rows, Screen, Table, TableAsk, TableData,
+    Align, CanFilter, CanGroup, CanSearch, CanSort, CanTab, CanTotal, Color, Direction, Icon, Page, PageContext,
+    PageSize, Rows, Screen, Table, TableAsk, TableData, WholeNumber,
 };
 use navis_duckdb::Sql;
 
@@ -49,6 +50,22 @@ pub const JOBS: &str = "SELECT trace_id || '/' || span_id AS key, trace_id, span
         service, started_at
     FROM traces WHERE kind = 'job'";
 
+/// The number of an attempt; from the second on a badge, as the job was tried before.
+struct Attempt;
+
+impl<T: WholeNumber> ColumnKind<T> for Attempt {
+    fn show(&self, value: &CellValue, _cx: &CellContext<'_>) -> CellContent {
+        match value {
+            CellValue::Integer(2..) => CellContent::badge(value.plain()).color(Color::Warning),
+            _ => CellContent::text(value.plain()),
+        }
+    }
+
+    fn align(&self) -> Align {
+        Align::End
+    }
+}
+
 #[derive(Default)]
 pub struct Jobs;
 
@@ -71,8 +88,7 @@ impl TableData for Jobs {
             .color_for(JobOutcome::Failed, Color::Danger)
             .color_for(JobOutcome::Released, Color::Warning)
             .column(JobRow::attempt)
-            .badge()
-            .color_by(|row: &JobRow| row.attempt.filter(|attempt| *attempt > 1).map(|_| Color::Warning))
+            .kind(Attempt)
             .sortable()
             .visible_from(Screen::Tablet)
             .column(JobRow::duration_ms)

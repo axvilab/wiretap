@@ -5,8 +5,8 @@ use laravel::prelude::Query;
 use laravel_duckdb as duck;
 use navis::block::{CodeLanguage, DataTable};
 use navis::{
-    CanFilter, CanGroup, CanSearch, CanSort, CanTab, CanTotal, Color, Direction, Icon, Page, PageContext, PageSize,
-    Rows, Screen, Table, TableAsk, TableData, Width,
+    CanFilter, CanGroup, CanSearch, CanSort, CanTab, CanTotal, Color, Direction, Icon, Length, Page, PageContext,
+    PageSize, Rows, Screen, Table, TableAsk, TableData,
 };
 use navis_duckdb::Sql;
 
@@ -69,11 +69,9 @@ impl TableData for Queries {
             .column(QueryRow::query)
             .code(CodeLanguage::Sql)
             .searchable()
-            .width(Width::Fr(3))
+            .width(Length::percent(45))
             .wrap()
             .limit(300)
-            // Under the query, which needs the width; the column is for those who want it apart
-            .helper(|row: &QueryRow| row.location.clone())
             .column(QueryRow::times)
             .sortable()
             .footer_sum()
@@ -95,12 +93,13 @@ impl TableData for Queries {
             .column(QueryRow::traces)
             .label("In")
             .sortable()
-            .visible_from(Screen::Laptop)
+            .hidden_by_default()
             .column(QueryRow::location)
             .label("From")
             .code(CodeLanguage::Text)
             .searchable()
-            .hidden_by_default()
+            // On a narrower window it would take the query's room
+            .visible_from(Screen::Wide)
             .column(QueryRow::flag)
             .label("Flag")
             .badge()
