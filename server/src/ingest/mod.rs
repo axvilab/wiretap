@@ -5,11 +5,14 @@
 //! tick drains both. A payload that can't be read, or that DuckDB refuses on its own, goes to
 //! `rejected/` in the spool with the reason beside it, so it never blocks the ones after it.
 //! Payloads are lost only when the disk is full, and then counted as dropped.
+//!
+//! Payloads also come from a Redis list, when one is configured: see [`redis`].
 
 mod buffer;
 mod drain;
 mod listen;
 pub mod otlp;
+pub mod redis;
 pub mod v1;
 pub mod v2;
 

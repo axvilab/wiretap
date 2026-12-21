@@ -100,11 +100,12 @@ pub fn stopping() -> watch::Receiver<bool> {
     STOP.get_or_init(|| watch::channel(false).0).subscribe()
 }
 
-/// Closes the ingest ports and moves what waits in memory to the spool, as the server stops.
+/// Closes the ingest ports, lets the Redis reader finish, and moves what waits in memory to the spool, as the server stops.
 pub async fn stop() -> laravel::Result<()> {
     if let Some(stop) = STOP.get() {
         stop.send_replace(true);
     }
+    super::redis::stopped().await;
     buffer().await?.spool_memory().await;
     Ok(())
 }
@@ -230,12 +231,12 @@ pub fn same_secret(given: &[u8], expected: &[u8]) -> bool {
 }
 
 #[derive(Debug)]
-enum Unzip {
+pub(super) enum Unzip {
     TooLarge,
     Broken(std::io::Error),
 }
 
-fn gunzip(body: &[u8], limit: usize) -> Result<Vec<u8>, Unzip> {
+pub(super) fn gunzip(body: &[u8], limit: usize) -> Result<Vec<u8>, Unzip> {
     let mut out = Vec::new();
     flate2::read::MultiGzDecoder::new(body)
         .take(limit as u64 + 1)

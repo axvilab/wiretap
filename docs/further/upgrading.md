@@ -50,8 +50,12 @@ docker run -d --name wiretap \
 - **The health check is `GET /up` on port 8080**, in place of `/health` on 9090.
 - **The server answers only to `APP_URL`**: set it when you open Wiretap by another address than `http://localhost:8080`.
 - **Port 4318 is new**: [OpenTelemetry](../guide/opentelemetry.md).
-- **The server doesn't read Redis.** The PHP package's `redis` driver has nothing on the server to read it; use `http`.
-- **The server doesn't call the application**: no replay from the web interface.
+- **Redis is read with the 0.1 variables or a URL.** `WIRETAP_REDIS_ADDR`, `WIRETAP_REDIS_PASSWORD`, `WIRETAP_REDIS_DB` and
+  `WIRETAP_REDIS_QUEUE` still work; `WIRETAP_REDIS_URL`, such as `redis://:secret@redis:6379/0`, is the new way and wins when both are
+  set. The server reads the list oldest first and reconnects by itself ([Sending through Redis](../guide/redis.md)).
+- **Only failed jobs are retried from the web interface.** `WIRETAP_APP_URL` and `WIRETAP_REPLAY_SECRET` keep their meaning; a failed job
+  of a PHP app has **Retry…** on its trace page ([Retrying a failed job](../guide/retry.md)). Replaying requests, broadcasts and
+  commands is gone.
 - **A health URL is no longer a check of its own**: watch it with an uptime check and a keyword.
 - **Scheduled tasks are watched with heartbeats**: each site has a token the task calls ([Heartbeats](../guide/monitoring.md#heartbeats)).
 
@@ -62,9 +66,7 @@ Variables that are gone:
 | `WIRETAP_STORAGE_PATH` | `DUCKDB_PATH`, `/data/wiretap.duckdb` in the image |
 | `WIRETAP_BATCH_SIZE`, `WIRETAP_FLUSH_MS` | nothing: the server writes as data comes |
 | `WIRETAP_CONFIG` | nothing: every setting is a variable |
-| `WIRETAP_REDIS_ADDR`, `WIRETAP_REDIS_PASSWORD`, `WIRETAP_REDIS_DB`, `WIRETAP_REDIS_QUEUE` | nothing: send over HTTP |
-| `WIRETAP_APP_URL`, `WIRETAP_REPLAY_SECRET` | nothing: the server doesn't call the application |
 
-New: `WIRETAP_MAX_SIZE` caps the data, such as `5GB`; `WIRETAP_SAMPLE` keeps a share of traces, such as `0.2`; and
+New: `WIRETAP_MAX_SIZE` caps the data, such as `5GB`; `WIRETAP_SAMPLE` keeps a share of traces, such as `0.2`; `WIRETAP_REDIS_URL`; and
 `WIRETAP_OTLP_PORT`, `WIRETAP_INGEST_HOST`, `WIRETAP_MAIL_MAX_SIZE`, `WIRETAP_MAIL_PATH`, `WIRETAP_SPOOL_PATH`, `WIRETAP_KEY_PATH`.
 `WIRETAP_RETENTION_DAYS` deletes old data as it says. All of them: [Configuration](../reference/configuration.md#the-server).

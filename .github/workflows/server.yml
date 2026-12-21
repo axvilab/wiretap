@@ -44,6 +44,14 @@ jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    services:
+      # For the test that reads the Redis list the PHP package pushes to
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: --health-cmd "redis-cli ping" --health-interval 5s --health-retries 20
+    env:
+      WIRETAP_TEST_REDIS_URL: redis://127.0.0.1:6379
     defaults:
       run:
         working-directory: server
@@ -89,11 +97,20 @@ jobs:
           path: binary/wiretap
           retention-days: 3
 
+  # Once with the package sending over HTTP, once through Redis, which the server reads
   e2e-php:
     needs: binary
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        driver: [http, redis]
     services:
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: --health-cmd "redis-cli ping" --health-interval 5s --health-retries 20
       mysql:
         image: mysql:8.0
         env:
@@ -123,8 +140,14 @@ jobs:
       MAIL_PASSWORD: ci
       BROADCAST_CONNECTION: log
       WIRETAP_ENABLED: "true"
-      WIRETAP_DRIVER: http
+      WIRETAP_DRIVER: ${{ matrix.driver }}
       WIRETAP_URL: http://127.0.0.1:9090/ingest
+      REDIS_HOST: 127.0.0.1
+      # The server, in Docker, reaches Redis and the app on the runner as host.docker.internal
+      WIRETAP_REDIS_URL: ${{ matrix.driver == 'redis' && 'redis://host.docker.internal:6379' || '' }}
+      WIRETAP_APP_URL: http://host.docker.internal:8000
+      # The app and the server share it, so the server may ask the app to retry a failed job
+      WIRETAP_REPLAY_SECRET: ci-replay-secret
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v4
@@ -147,6 +170,8 @@ jobs:
           docker run -d --name wiretap -p 8080:8080 -p 9090:9090 -p 4318:4318 -p 1025:1025 \
             -v wiretap:/data -e APP_URL=http://127.0.0.1:8080 \
             -e WIRETAP_PASSWORD -e WIRETAP_INGEST_KEY \
+            --add-host host.docker.internal:host-gateway \
+            -e WIRETAP_REDIS_URL -e WIRETAP_APP_URL -e WIRETAP_REPLAY_SECRET \
             wiretap-rs:ci
           for _ in $(seq 1 60); do
             [ "$(docker inspect -f '{{.State.Health.Status}}' wiretap)" = healthy ] && break
@@ -157,7 +182,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: "8.3"
-          extensions: pdo_mysql, curl, mbstring, zlib
+          extensions: pdo_mysql, curl, mbstring, zlib, redis
           coverage: none
       - name: Install the PHP test app with the package
         working-directory: ${{ env.PHP_APP }}
@@ -172,7 +197,7 @@ jobs:
       - name: Use the PHP test app
         working-directory: ${{ env.PHP_APP }}
         run: |
-          php artisan serve --host=127.0.0.1 --port=8000 > /tmp/php-serve.log 2>&1 &
+          php artisan serve --host=0.0.0.0 --port=8000 > /tmp/php-serve.log 2>&1 &
           for _ in $(seq 1 30); do curl -fsS -o /dev/null http://127.0.0.1:8000/up 2>/dev/null && break; sleep 1; done
           curl -fsS http://127.0.0.1:8000/api/posts-n-plus-one
           curl -fsS -X POST http://127.0.0.1:8000/api/orders
@@ -183,9 +208,18 @@ jobs:
           curl -fsS -X POST http://127.0.0.1:8000/api/secrets \
             -H "Authorization: Bearer e2e-bearer-token" -H "Cookie: laravel_session=e2e-cookie" -H "X-Api-Key: e2e-api-key" \
             -d "email=a@example.com&password=e2e-body-password&api_token=e2e-body-token"
+          curl -fsS -X POST http://127.0.0.1:8000/api/failing-job
           php artisan queue:work --stop-when-empty --tries=1
       - name: Check what Wiretap stored
         run: bash server/tests/e2e/php.sh
+      - name: Retry the failed job from the web interface
+        run: |
+          mysql_count() { mysql -h127.0.0.1 -uroot -psecret laravel -Nse "SELECT COUNT(*) FROM $1"; }
+          [ "$(mysql_count failed_jobs)" = 1 ] || { echo "FAIL: the job did not fail"; exit 1; }
+          bash server/tests/e2e/retry.sh
+          [ "$(mysql_count failed_jobs)" = 0 ] || { echo "FAIL: the failed job is still there"; exit 1; }
+          [ "$(mysql_count jobs)" = 1 ] || { echo "FAIL: the job is not back on the queue"; exit 1; }
+          echo "ok: the app retried the job" 
       - name: Check site monitoring
         run: bash server/tests/e2e/monitor.sh
       - name: Logs

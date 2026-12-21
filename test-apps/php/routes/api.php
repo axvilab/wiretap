@@ -54,6 +54,12 @@ Route::post('/orders', function () {
     return response()->json(['order_id' => $orderId, 'status' => 'processing']);
 });
 
+// === A job that fails ===
+Route::post('/failing-job', function () {
+    \App\Jobs\ChargeCard::dispatch();
+    return response()->json(['status' => 'queued']);
+});
+
 // === Broadcast ===
 Route::post('/broadcast', function () {
     $orderId = rand(1000, 9999);

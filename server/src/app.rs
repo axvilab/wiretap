@@ -73,6 +73,12 @@ pub fn configure() -> ApplicationBuilder {
                 .name("wiretap-listen")
                 .immediately()
                 .when(|host| host.is_server());
+            // Starts reading the Redis list, when one is configured; the reader reconnects itself.
+            ticks
+                .every(1.minutes(), ingest::redis::read)
+                .name("wiretap-redis")
+                .immediately()
+                .when(|host| host.is_server());
             // Opens the SMTP port the same way.
             ticks
                 .every(1.minutes(), mail::listen)
