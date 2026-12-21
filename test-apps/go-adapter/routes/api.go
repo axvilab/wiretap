@@ -31,6 +31,7 @@ func API(route *routing.Router, cfg *config.Config) {
 	route.Get("/ping", ping)
 	route.Post("/mail", sendMail)
 	route.Post("/secrets", secrets)
+	route.Get("/stock", stock)
 }
 
 // orders reads the orders one by one, as an N+1 loop does, caches the count, and queues a job
@@ -54,6 +55,20 @@ func orders(r *web.Request) *web.Response {
 	}
 
 	return web.Text(fmt.Sprintf("%d orders", count))
+}
+
+// stock counts the orders in one query and queues a job to ship the first: the end of the
+// request that goes through the PHP, Rust and Go test apps.
+func stock(r *web.Request) *web.Response {
+	count, err := db.SelectOne[int64](r, "SELECT COUNT(*) FROM orders")
+	if err != nil {
+		return web.Fail(err)
+	}
+	if _, err := queue.Dispatch(r, jobs.ShipOrder{OrderID: 1}); err != nil {
+		return web.Fail(err)
+	}
+
+	return web.Text(fmt.Sprintf("%d orders in stock", count))
 }
 
 func fail(*web.Request) *web.Response {

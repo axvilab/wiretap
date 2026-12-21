@@ -540,6 +540,9 @@ jobs:
           php-version: "8.3"
           extensions: pdo_sqlite, curl, mbstring, zlib
           coverage: none
+      # Each app by its own name, as services call each other
+      - name: Name the apps
+        run: echo "127.0.0.1 storefront pricing inventory" | sudo tee -a /etc/hosts
       - name: Start the Laravel Go test app on port 8002
         working-directory: ${{ env.GO_ADAPTER_APP }}
         env:
@@ -560,7 +563,7 @@ jobs:
           DATABASE_URL: sqlite://storage/app/database.sqlite?mode=rwc
           QUEUE_CONNECTION: database
           CACHE_STORE: memory
-          CHAIN_NEXT_URL: http://127.0.0.1:8002/api/orders
+          CHAIN_NEXT_URL: http://inventory:8002/api/stock
         run: |
           cargo build --locked
           APP=target/debug/wiretap-adapter-test-app
@@ -575,7 +578,7 @@ jobs:
           QUEUE_CONNECTION: sync
           SESSION_DRIVER: array
           WIRETAP_DRIVER: http
-          CHAIN_NEXT_URL: http://127.0.0.1:8001/api/chain
+          CHAIN_NEXT_URL: http://pricing:8001/api/chain
         run: |
           sudo mkdir -p /var/www/packages
           sudo ln -s "$GITHUB_WORKSPACE/$PHP_PACKAGE" /var/www/packages/wiretap
@@ -594,7 +597,7 @@ jobs:
           QUEUE_CONNECTION: database
           CACHE_STORE: memory
         run: |
-          curl -fsS http://127.0.0.1:8000/api/chain
+          curl -fsS http://storefront:8000/api/chain
           # The worker sends the job as it exits
           ./app queue:work --stop-when-empty
       - name: Check what Wiretap stored

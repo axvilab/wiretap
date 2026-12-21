@@ -60,13 +60,13 @@ async fn outgoing() -> laravel::Result<String> {
 }
 
 /// One request through PHP, Rust and Go: called by the PHP test app, calls `CHAIN_NEXT_URL`, the
-/// Laravel Go test app's orders.
+/// Laravel Go test app's stock.
 async fn chain() -> laravel::Result<String> {
     let count = db::query!("SELECT COUNT(*) FROM orders")
         .scalar::<i64>()
         .await?
         .unwrap_or(0);
-    let url = std::env::var("CHAIN_NEXT_URL").unwrap_or_else(|_| "http://127.0.0.1:8002/api/orders".to_owned());
+    let url = std::env::var("CHAIN_NEXT_URL").unwrap_or_else(|_| "http://127.0.0.1:8002/api/stock".to_owned());
     let response = client::get(&url).await?;
 
     Ok(format!("{count} orders, next {}", response.status()))

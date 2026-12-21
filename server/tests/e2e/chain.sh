@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # One request through three apps: the PHP test app's /api/chain calls the Laravel Rust test app's
-# /api/chain, which calls the Laravel Go test app's /api/orders, which queues a job. Checked
+# /api/chain, which calls the Laravel Go test app's /api/stock, which queues a job. Checked
 # through the read API: one trace id holds all of it, each part under the one that called it.
 set -euo pipefail
 . "$(dirname "$0")/lib.sh"
