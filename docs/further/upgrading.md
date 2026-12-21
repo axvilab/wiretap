@@ -10,7 +10,7 @@ The 0.2 server is a new program under the same image name, `ghcr.io/axvilab/wire
 
 ## The PHP package
 
-The package is now `axvilab/wiretap-laravel`; `axvi/wiretap-laravel` stays at 0.1.
+The package is now `axvilab/wiretap-laravel` and replaces `axvi/wiretap-laravel`.
 
 ```bash
 composer remove axvi/wiretap-laravel
