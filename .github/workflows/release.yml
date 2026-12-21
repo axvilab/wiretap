@@ -3,8 +3,17 @@ name: Release
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The tag to release
+        required: true
+
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
 
 permissions:
+  actions: read
   contents: write
   packages: write
 
@@ -14,16 +23,16 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
-      # The release binary, which the image takes in place of its own build stage, as in CI
-      - uses: dtolnay/rust-toolchain@master
         with:
-          toolchain: "1.99"
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: server
-          key: release
-      - working-directory: server
-        run: cargo build --release --locked && mkdir -p ../binary && cp target/release/wiretap ../binary/
+          ref: ${{ env.TAG }}
+      # The binary the Server workflow built and tested on this commit; the image takes it in place of its own build stage
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run=$(gh run list --workflow server.yml --branch master --commit "$(git rev-parse HEAD)" --json databaseId --jq '.[0].databaseId')
+          gh run watch "$run" --exit-status > /dev/null
+          gh run download "$run" --name wiretap-binary --dir binary
+          chmod +x binary/wiretap
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
         with:
@@ -36,8 +45,8 @@ jobs:
         with:
           images: ghcr.io/${{ github.repository }}
           tags: |
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
+            type=semver,pattern={{version}},value=${{ env.TAG }}
+            type=semver,pattern={{major}}.{{minor}},value=${{ env.TAG }}
             type=raw,value=latest
 
       - uses: docker/build-push-action@v6
@@ -54,9 +63,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.TAG }}
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          notes=$(awk -v v="${GITHUB_REF_NAME#v}" '$0 ~ "^## "v {f=1; next} /^## / {f=0} f' CHANGELOG.md)
-          gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes "$notes"
+          notes=$(awk -v v="${TAG#v}" '$0 ~ "^## "v {f=1; next} /^## / {f=0} f' CHANGELOG.md)
+          gh release create "$TAG" --title "$TAG" --notes "$notes"
