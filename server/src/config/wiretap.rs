@@ -53,6 +53,10 @@ pub struct Wiretap {
     #[env("WIRETAP_SAMPLE", default = 1.0)]
     pub sample: f64,
 
+    /// Where the key of the UI's sessions is kept when `APP_KEY` isn't set.
+    #[env("WIRETAP_KEY_PATH", default = "storage/app/app.key")]
+    pub key_path: String,
+
     /// Where payloads wait on disk when the memory buffer is full, and where refused ones go.
     #[env("WIRETAP_SPOOL_PATH", default = "storage/app/spool")]
     pub spool_path: String,

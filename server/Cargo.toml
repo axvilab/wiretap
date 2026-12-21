@@ -18,6 +18,8 @@ flate2 = "1"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 laravel-duckdb = "0.3"
 laravel-rust = { version = "0.4", default-features = false, features = ["database-sqlite"] }
+# The web interface: an admin panel for Laravel Rust, pinned to a commit for blocks crates.io lacks
+navis = { git = "https://github.com/axvilab/navis-rs", rev = "341570f0c79f524ac8ead16c9f406e71c9e9fd21", features = ["sqlite"] }
 # MIME: bodies, attachments and charsets of caught mail
 mail-parser = "1"
 opentelemetry-proto = { version = "0.33", default-features = false, features = ["gen-tonic-messages", "trace", "with-serde"] }

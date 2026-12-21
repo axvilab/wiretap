@@ -8,6 +8,7 @@ use crate::telemetry::CheckKind;
 /// A rule: no site means every site, no kind means every check.
 #[laravel::input(fills = Alert)]
 #[validate(anyone)]
+#[derive(navis::Fields)]
 pub struct AlertInput {
     #[validate(exists(Site::id))]
     pub site_id: Option<i64>,
