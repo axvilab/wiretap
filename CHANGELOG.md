@@ -1,5 +1,54 @@
 # Changelog
 
+## 0.2.0 (unreleased)
+
+A new server, written with Laravel Rust, and adapters for Laravel Rust and Laravel Go beside the PHP package.
+
+### Server (`ghcr.io/axvilab/wiretap`)
+- Traces from PHP, Rust and Go applications: Wiretap's format v1 and v2 on port 9090, OpenTelemetry over HTTP (protobuf or JSON) on
+  port 4318.
+- A web interface at `/admin`: what went wrong in the last 24 hours, a trace on a time line with N+1 loops, duplicate and slow
+  queries marked, caught mail, sites, checks, channels and alerts. More users with `wiretap navis:user`.
+- A read API under `/api` for traces, mail, sites, checks, channels and alerts.
+- Mail caught on SMTP port 1025, with attachments and the raw `.eml`, linked to the trace that sent it.
+- Site monitoring: uptime with an expected status and keyword, certificates, domains by RDAP, and heartbeats; alerts in Telegram, Slack
+  and Microsoft Teams on changes only.
+- `WIRETAP_RETENTION_DAYS` deletes old data; `WIRETAP_MAX_SIZE` caps the data; `WIRETAP_SAMPLE` keeps a share of traces.
+- Payloads are taken at once and wait in memory, then on disk, until they are written.
+- The image runs as an unprivileged user, has a health check at `GET /up`, and keeps everything in `/data`.
+
+### PHP package (`axvilab/wiretap-laravel`)
+- Format v2: traces and spans with W3C trace ids; a `traceparent` header, a queued job and a command started with `TRACEPARENT`
+  continue their trace.
+- Mail sent to Wiretap's SMTP port carries the trace id, so the caught mail is linked to its trace.
+- `WIRETAP_MAX_EVENTS` and `WIRETAP_MAX_STRING_BYTES` bound what one trace keeps in memory; a trace over
+  `WIRETAP_MAX_PAYLOAD_BYTES` is sent without its events, saying so.
+- Secrets are masked at any depth, in outgoing calls and query values too.
+
+### Laravel Rust adapter (`wiretap-laravel` crate), Laravel Go adapter (`github.com/axvilab/wiretap/go/wiretap-laravel`)
+- Requests, queries with the place that ran them, transactions, exceptions, validation errors, jobs, commands, scheduled tasks, cache,
+  outgoing HTTP, mail and logs, sent in format v2 from a background sender.
+- `wiretap!(value)` and `wiretap.Dump(ctx, value)` to look at a value.
+
+### Breaking
+- The PHP package is now `axvilab/wiretap-laravel`; `axvi/wiretap-laravel` stays at 0.1. The namespace `Axvi\Wiretap` is unchanged.
+- The PHP package sends format v2 by default, which a 0.1 server can't read; `WIRETAP_FORMAT=1` sends the old format.
+- `Wiretap::$rid`, `$buffer`, `$startTime`, `$startMemory`, `flush()` and `flushAs()` are gone; use `Wiretap::active()`,
+  `current()`, `events()` and `finish()`.
+- Retrying a failed job is on in the `local` environment without `WIRETAP_REPLAY_ENABLED`. `/_wiretap/dispatch-job`,
+  `/_wiretap/replay-broadcast` and `/_wiretap/replay-command` are gone.
+- The server needs a new volume: 0.1 data, sites, channels and alert rules are not carried over.
+- The web interface is at `/admin`, signed in as `admin@wiretap.local`; without `WIRETAP_PASSWORD` the web port listens on
+  `127.0.0.1` only. The server answers only to the host of `APP_URL`.
+- The health check is `GET /up` on port 8080, in place of `/health` on 9090.
+- The server doesn't read Redis and doesn't call the application: replay from the web interface is gone.
+- The health URL check is gone; heartbeats watch scheduled tasks.
+- Removed server variables: `WIRETAP_STORAGE_PATH` (now `DUCKDB_PATH`), `WIRETAP_BATCH_SIZE`, `WIRETAP_FLUSH_MS`, `WIRETAP_CONFIG`,
+  `WIRETAP_REDIS_ADDR`, `WIRETAP_REDIS_PASSWORD`, `WIRETAP_REDIS_DB`, `WIRETAP_REDIS_QUEUE`, `WIRETAP_APP_URL`,
+  `WIRETAP_REPLAY_SECRET`.
+
+See [Upgrading from 0.1](docs/further/upgrading.md).
+
 ## 0.1.2
 
 No change in how it works.
