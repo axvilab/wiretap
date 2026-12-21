@@ -3282,9 +3282,9 @@ checksum = "743fb55ba31b18fb1ecef6bdc9aa2743314978ac084044301a7eee33fb99a20d"
 
 [[package]]
 name = "navis"
-version = "0.11.0"
+version = "0.11.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "27c0fad2163f2f20d81699e1b54e728c2bfb60184647807d5eaa4818111db6fe"
+checksum = "1f413b909d95ee1acb907bca531e8fb5d44bfa6af2c879f9663cc3f0f0f48be1"
 dependencies = [
  "ammonia",
  "fixed_decimal",
@@ -3321,9 +3321,9 @@ dependencies = [
 
 [[package]]
 name = "navis-macros"
-version = "0.11.0"
+version = "0.11.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "82e760f23d5cfe89546ecee75bbe4023cb7cba959adea4ef5bf0fa42eb1fc83d"
+checksum = "babfcfab90418a2e6e10a26b9f29fa8aa0650061cdb7a2e26f74c6491397e94e"
 dependencies = [
  "proc-macro2",
  "quote",
