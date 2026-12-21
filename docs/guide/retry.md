@@ -6,9 +6,10 @@ order: 7
 
 # Retrying a failed job
 
-A job of a PHP app whose last attempt failed shows **Failed job** on its trace page, with a **Retry…** button. The button asks first;
-**Retry the job** then asks the app to run `queue:retry` for that one job. The app puts it back on its queue with the payload it
-kept, so what the job does happens again: mails it sends, charges it makes.
+A job of a PHP app whose last attempt failed shows **Failed job** on its trace page, with a **Retry…** button; the **Failed** tab
+of **Jobs** has the same **Retry…** beside each such job. The button asks first; **Retry the job** then asks the app to run
+`queue:retry` for that one job. The app puts it back on its queue with the payload it kept, so what the job does happens again:
+mails it sends, charges it makes.
 
 Wiretap says what came of it: the job is back on the queue, the app has no such failed job (retried or deleted already), the app
 refused (and why), or the app can't be reached.

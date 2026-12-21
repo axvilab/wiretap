@@ -45,7 +45,7 @@ docker run -d --name wiretap \
   ghcr.io/axvilab/wiretap
 ```
 
-- **The web interface is at `/admin`.** Sign in as `admin@wiretap.local` with `WIRETAP_PASSWORD`. Without a password the web port
+- **The web interface is at the root of the web port, as in 0.1.** Sign in as `admin@wiretap.local` with `WIRETAP_PASSWORD`. Without a password the web port
   listens on `127.0.0.1` only, so set one to reach it from outside the container.
 - **The health check is `GET /up` on port 8080**, in place of `/health` on 9090.
 - **The server answers only to `APP_URL`**: set it when you open Wiretap by another address than `http://localhost:8080`.

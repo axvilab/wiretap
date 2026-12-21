@@ -7,8 +7,11 @@ A new server, written with Laravel Rust, and adapters for Laravel Rust and Larav
 ### Server (`ghcr.io/axvilab/wiretap`)
 - Traces from PHP, Rust and Go applications: Wiretap's format v1 and v2 on port 9090, OpenTelemetry over HTTP (protobuf or JSON) on
   port 4318.
-- A web interface at `/admin`: what went wrong in the last 24 hours, a trace on a time line with N+1 loops, duplicate and slow
-  queries marked, caught mail, sites, checks, channels and alerts. More users with `wiretap navis:user`.
+- A web interface at the root of the web port: what went wrong over the last hour, day or week; lists of requests, jobs,
+  commands and scheduled tasks, logs, exceptions grouped by class and message, and queries grouped by their shape, each with search,
+  filters, tabs and totals; Performance with the slowest routes and jobs, the costliest queries and N+1 hot spots; a trace on a time
+  line with N+1 loops, duplicate and slow queries marked; caught mail, sites, checks, channels and alerts. More users with
+  `wiretap navis:user`.
 - A read API under `/api` for traces, mail, sites, checks, channels and alerts.
 - Mail caught on SMTP port 1025, with attachments and the raw `.eml`, linked to the trace that sent it.
 - Site monitoring: uptime with an expected status and keyword, certificates, domains by RDAP, and heartbeats; alerts in Telegram, Slack
@@ -17,7 +20,7 @@ A new server, written with Laravel Rust, and adapters for Laravel Rust and Larav
 - Payloads are taken at once and wait in memory, then on disk, until they are written.
 - Reads the Redis list the PHP package's `redis` driver pushes to, with `WIRETAP_REDIS_URL` or the 0.1 `WIRETAP_REDIS_ADDR`,
   reconnecting by itself.
-- Retries a failed job of a PHP app from its trace page, after asking, through the app's `queue:retry`
+- Retries a failed job of a PHP app from its trace page or the list of failed jobs, after asking, through the app's `queue:retry`
   (`WIRETAP_APP_URL`, `WIRETAP_REPLAY_SECRET`).
 - The image runs as an unprivileged user, has a health check at `GET /up`, and keeps everything in `/data`.
 
@@ -42,7 +45,7 @@ A new server, written with Laravel Rust, and adapters for Laravel Rust and Larav
 - Retrying a failed job is on in the `local` environment without `WIRETAP_REPLAY_ENABLED`. `/_wiretap/dispatch-job`,
   `/_wiretap/replay-broadcast` and `/_wiretap/replay-command` are gone.
 - The server needs a new volume: 0.1 data, sites, channels and alert rules are not carried over.
-- The web interface is at `/admin`, signed in as `admin@wiretap.local`; without `WIRETAP_PASSWORD` the web port listens on
+- The web interface is at the root of the web port, signed in as `admin@wiretap.local`; without `WIRETAP_PASSWORD` the web port listens on
   `127.0.0.1` only. The server answers only to the host of `APP_URL`.
 - The health check is `GET /up` on port 8080, in place of `/health` on 9090.
 - Replaying requests, broadcasts and commands from the web interface is gone; only failed jobs of PHP apps are retried.
