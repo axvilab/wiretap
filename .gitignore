@@ -1,12 +1,3 @@
-# Go
-go-server/wiretap
-go-server/tmp/
-*.exe
-
-# Frontend
-go-server/frontend/node_modules/
-go-server/frontend/dist/
-
 # PHP
 vendor/
 node_modules/
@@ -14,6 +5,7 @@ node_modules/
 .phpunit.result.cache
 *.sqlite
 *.sqlite-journal
+/composer.lock
 tests/compatibility/composer.lock
 
 # DuckDB

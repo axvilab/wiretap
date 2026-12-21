@@ -1,60 +1,68 @@
 # Wiretap
 
-See what your Laravel application does: each request with its queries, jobs, emails and errors in one tree. Wiretap runs on your own server,
-in one Docker container, so the data stays with you.
+One inspector for Laravel applications in PHP, Rust and Go: requests, queries, jobs, mail, logs, errors and uptime, on a server of your
+own. Wiretap runs in one Docker container, so the data stays with you.
 
-![The list of what the application did](docs/images/activity.webp)
+![A request on the time line, its N+1 loop marked, and the query picked](docs/screenshots/trace.png)
 
-## Features
+## What it does
 
-- A tree of everything a request, job, command or scheduled task did
-- N+1, repeated and slow queries marked
-- `wiretap($value)`: look at a value without changing the page
-- A mail catcher for development, and copies of emails sent in production
-- Requests and failed jobs run again from the browser
-- Uptime, certificates, domains and scheduled tasks watched
-- Alerts in Telegram, Slack and Microsoft Teams
+- A time line of everything a request, job, command or scheduled task did: queries, cache, outgoing calls, mail, logs, exceptions
+- N+1 loops, duplicate and slow queries marked
+- Look at a value from your code without printing it: `wiretap($value)`, `wiretap!(value)`, `wiretap.Dump(ctx, value)`
+- A mail catcher on SMTP port 1025, each mail linked to the trace that sent it
+- Uptime, certificates, domains and heartbeats watched, with alerts in Telegram, Slack and Microsoft Teams
+- OpenTelemetry over HTTP on port 4318, for applications without an adapter
 
-## Quick start
+## Run the server
 
 ```bash
-docker run -d --name wiretap \
-  -p 8080:8080 -p 9090:9090 -p 1025:1025 \
-  -v wiretap_data:/data \
-  ghcr.io/axvilab/wiretap
-
-composer require axvi/wiretap-laravel
+docker run -d --name wiretap -p 8080:8080 -p 9090:9090 -p 4318:4318 -p 1025:1025 \
+  -v wiretap:/data -e WIRETAP_PASSWORD=change-me ghcr.io/axvilab/wiretap
 ```
+
+Open <http://localhost:8080> and sign in as `admin@wiretap.local` with that password.
+
+## Connect an application
+
+| Framework | Install |
+|---|---|
+| Laravel 12 or 13, PHP 8.2+ | `composer require axvilab/wiretap-laravel` |
+| [Laravel Rust](https://github.com/laravel/rust-framework) 0.4 | `cargo add wiretap-laravel`, then `providers.add(wiretap_laravel::Wiretap)` |
+| [Laravel Go](https://github.com/laravel/go-framework) 0.4 | `go get github.com/axvilab/wiretap/go/wiretap-laravel`, then three lines in `bootstrap/app.go` |
+
+Then in `.env`:
 
 ```env
 WIRETAP_ENABLED=true
 WIRETAP_URL=http://localhost:9090/ingest
 ```
 
-Open a page of your application, then <http://localhost:8080>.
+Each adapter has its README: [PHP](php/README.md), [Rust](rust/wiretap-laravel/README.md), [Go](go/wiretap-laravel/README.md).
 
-**Before others can reach the server**, set a password and a key: [On a real server](docs/start/production.md).
+| | |
+|---|---|
+| ![What's wrong now: the last 24 hours](docs/screenshots/home.png) | ![A caught mail with the trace that sent it](docs/screenshots/mail.png) |
 
 ## Documentation
 
-- [Installation](docs/start/installation.md)
-- [Traces](docs/guide/traces.md)
-- [Mail](docs/guide/mail.md)
-- [What is collected](docs/guide/collecting.md), and how to hide private fields
-- [Watching your sites](docs/guide/monitoring.md) and [alerts](docs/guide/alerts.md)
-- [Settings](docs/reference/settings.md)
-- [Every page](docs/index.md)
+- [Run the server](docs/start/installation.md) and [connect an application](docs/start/adapters.md)
+- [Traces](docs/guide/traces.md), [mail](docs/guide/mail.md), [watching sites](docs/guide/monitoring.md), [OpenTelemetry](docs/guide/opentelemetry.md)
+- [Configuration](docs/reference/configuration.md) and [the read API](docs/reference/read-api.md)
+- [Security](docs/further/security.md), before others can reach the server
+- [Upgrading from 0.1](docs/further/upgrading.md)
 
 ## What it is made of
 
-The server is written in Go and keeps its data in [DuckDB](https://duckdb.org), a database in one file. The pages are Vue 3, built into the program. The
-package needs PHP 8.2 and Laravel 12 or 13.
+The server is written with [Laravel Rust](https://laravel.com/rust) and keeps its data in [DuckDB](https://duckdb.org), a database in
+one file. The web interface is built with [Navis](https://github.com/axvilab/navis-rs).
 
 ## From the author
 
-Curious about Rust? I wrote two books for Laravel developers:
-[Rust for Laravel Developers](https://leanpub.com/rust-for-laravel-developers) and
-[Loco for Laravel Developers](https://leanpub.com/loco-for-laravel-developers).
+Curious about Rust? I wrote books for Laravel developers:
+[Rust for Laravel Developers](https://leanpub.com/rust-for-laravel-developers),
+[Loco for Laravel Developers](https://leanpub.com/loco-for-laravel-developers) and
+[Laravel Rust in Practice](https://leanpub.com/laravel-rust-in-practice).
 More tools and posts on [axvi.dev](https://axvi.dev).
 
 ## License

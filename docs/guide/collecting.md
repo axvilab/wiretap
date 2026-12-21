@@ -1,10 +1,14 @@
 ---
-title: What is collected
-summary: Choose which events Wiretap collects, leave out the noise and hide private fields.
-order: 5
+title: What the PHP package collects
+summary: Choose which events the PHP package collects, leave out the noise and hide private fields.
+order: 6
 ---
 
-# What is collected
+# What the PHP package collects
+
+The Rust and Go adapters list what they collect, and how to leave things out, in their READMEs:
+[Rust](https://github.com/axvilab/wiretap/blob/master/rust/wiretap-laravel/README.md),
+[Go](https://github.com/axvilab/wiretap/blob/master/go/wiretap-laravel/README.md).
 
 ```bash
 php artisan vendor:publish --tag=wiretap-config
@@ -52,7 +56,7 @@ It is the address for a request, the SQL for a query and the class for a job.
 
 ## Keep less of each
 
-`body`, `payload`, `data` and `context` say how much is kept:
+`body`, `payload`, `data`, `context` and `response_body` say how much is kept:
 
 | Value | What is kept |
 |---|---|

@@ -1,30 +1,31 @@
 ---
 title: Wiretap
-summary: See every request, query, job and email of a Laravel application on a server of your own.
+summary: One inspector for Laravel applications in PHP, Rust and Go, on a server of your own.
 order: 1
 ---
 
 # Wiretap
 
-Wiretap shows what your Laravel application does: each request with its queries, jobs, emails and errors in one tree. It runs on your own
-server, so the data stays with you.
+Wiretap shows what your Laravel application does: each request, job, command and scheduled task with its queries, cache calls, outgoing
+requests, mail, logs and errors on one time line. It catches the mail your application sends and watches your sites. It runs in one
+Docker container on your own server, so the data stays with you.
 
-![The list of what the application did: requests and commands with their status, time and queries](images/activity.webp)
+![A request on the time line: its queries, the N+1 loop marked, and the query picked](screenshots/trace.png)
 
 ## Two parts
 
-- **The server**, one Docker container. It keeps the data, shows it, catches emails and watches your sites.
-- **A package** for Laravel, `axvi/wiretap-laravel`, which sends what happens to the server.
+- **The server**, one Docker image. It takes the data, keeps it in [DuckDB](https://duckdb.org) and shows it in the browser.
+- **An adapter** in your application that sends what happens to the server:
+  [PHP](start/adapters.md#php), [Rust](start/adapters.md#rust) or [Go](start/adapters.md#go). An application with OpenTelemetry can
+  [send without one](guide/opentelemetry.md).
 
 ## What it does
 
-- [Shows each request as a tree](guide/traces.md), and marks repeated and slow queries.
-- [Takes a value out of your code](guide/helper.md) without a trace on the page.
-- [Catches emails](guide/mail.md) in development, and keeps a copy of those sent in production.
-- [Runs a request or a failed job again](guide/replay.md).
-- [Watches your sites](guide/monitoring.md): whether they answer, their certificates, domains and scheduled tasks.
-- [Tells you](guide/alerts.md) in Telegram, Slack or Microsoft Teams.
+- [Shows a trace](guide/traces.md): a request and everything it did, with N+1 loops, duplicate and slow queries marked.
+- [Takes a value out of your code](guide/helper.md) without printing it.
+- [Catches mail](guide/mail.md) sent to its SMTP port and links it to the trace that sent it.
+- [Watches your sites](guide/monitoring.md): uptime, certificates, domains and heartbeats, with alerts in Telegram, Slack or Microsoft Teams.
 
 ## Begin here
 
-[Install both parts](start/installation.md). It takes a few minutes.
+[Run the server](start/installation.md), then [connect an application](start/adapters.md).

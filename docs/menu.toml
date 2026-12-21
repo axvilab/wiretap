@@ -3,4 +3,5 @@ sections = [
     { folder = "start", title = "Start" },
     { folder = "guide", title = "Guide" },
     { folder = "reference", title = "Reference" },
+    { folder = "further", title = "Further" },
 ]

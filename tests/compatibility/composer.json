@@ -1,10 +1,10 @@
 {
-    "name": "axvi/wiretap-compatibility-tests",
+    "name": "axvilab/wiretap-compatibility-tests",
     "description": "Compatibility tests for wiretap-laravel against Laravel 12/13",
     "type": "project",
     "require": {
         "php": "^8.2",
-        "axvi/wiretap-laravel": "@dev"
+        "axvilab/wiretap-laravel": "@dev"
     },
     "require-dev": {
         "orchestra/testbench": "^10.0|^11.0",
@@ -18,7 +18,7 @@
     "repositories": [
         {
             "type": "path",
-            "url": "../../php"
+            "url": "../.."
         }
     ],
     "minimum-stability": "dev",

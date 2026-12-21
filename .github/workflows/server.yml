@@ -7,6 +7,7 @@ on:
       - "server/**"
       - "test-apps/**"
       - "php/**"
+      - "composer.json"
       - "rust/**"
       - "go/**"
       - ".github/workflows/server.yml"
@@ -15,6 +16,7 @@ on:
       - "server/**"
       - "test-apps/**"
       - "php/**"
+      - "composer.json"
       - "rust/**"
       - "go/**"
       - ".github/workflows/server.yml"
@@ -34,7 +36,7 @@ env:
   RUST_TOOLCHAIN: "1.99"
   # The PHP test app and the package it installs, for the format v2 end-to-end check
   PHP_APP: test-apps/php
-  PHP_PACKAGE: php
+  PHP_PACKAGE: .
   # The Laravel Rust test app, for the OpenTelemetry end-to-end check
   RUST_APP: test-apps/rust
 
@@ -139,13 +141,18 @@ jobs:
           tags: wiretap-rs:ci
           cache-from: type=gha,scope=wiretap-rs
           cache-to: type=gha,mode=max,scope=wiretap-rs
+      # The way the docs run it: one `docker run`, a volume for /data, the image's own health check
       - name: Start Wiretap
         run: |
-          docker run -d --name wiretap -p 8080:8080 -p 9090:9090 -p 1025:1025 \
-            -e APP_URL=http://127.0.0.1:8080 \
+          docker run -d --name wiretap -p 8080:8080 -p 9090:9090 -p 4318:4318 -p 1025:1025 \
+            -v wiretap:/data -e APP_URL=http://127.0.0.1:8080 \
             -e WIRETAP_PASSWORD -e WIRETAP_INGEST_KEY \
             wiretap-rs:ci
-          for _ in $(seq 1 60); do curl -fsS http://127.0.0.1:8080/up >/dev/null 2>&1 && break; sleep 1; done
+          for _ in $(seq 1 60); do
+            [ "$(docker inspect -f '{{.State.Health.Status}}' wiretap)" = healthy ] && break
+            sleep 1
+          done
+          docker inspect -f '{{.State.Health.Status}}' wiretap | grep -qx healthy
           curl -fsS http://127.0.0.1:8080/up
       - uses: shivammathur/setup-php@v2
         with:

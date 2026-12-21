@@ -1,32 +1,44 @@
 {
-    "name": "axvi/wiretap-laravel",
-    "description": "Laravel event collector for Wiretap, a self-hosted application inspector and monitoring tool",
+    "name": "axvilab/wiretap-laravel",
+    "description": "Sends a Laravel application's requests, queries, jobs, mail, logs and errors to Wiretap, a self-hosted inspector",
     "type": "library",
     "license": "MIT",
+    "keywords": [
+        "laravel",
+        "debug",
+        "inspector",
+        "tracing",
+        "monitoring",
+        "observability",
+        "mail catcher",
+        "wiretap"
+    ],
+    "homepage": "https://axvi.dev/projects/wiretap",
     "authors": [
         {
-            "name": "axvi",
-            "email": "axvi.dev@gmail.com"
+            "name": "AxVi",
+            "email": "axvi.dev@gmail.com",
+            "homepage": "https://axvi.dev"
         }
     ],
+    "support": {
+        "issues": "https://github.com/axvilab/wiretap/issues",
+        "source": "https://github.com/axvilab/wiretap",
+        "docs": "https://axvi.dev/projects/wiretap/docs"
+    },
     "require": {
         "php": "^8.2",
         "ext-zlib": "*",
         "illuminate/support": "^12.0|^13.0"
     },
-    "suggest": {
-        "ext-redis": "Required for Redis driver with PhpRedis",
-        "predis/predis": "Required for Redis driver with Predis"
+    "require-dev": {
+        "orchestra/testbench": "^10.0|^11.0",
+        "phpunit/phpunit": "^10.0|^11.0"
     },
-    "keywords": [
-        "laravel",
-        "debug",
-        "inspector",
-        "monitoring",
-        "telescope",
-        "observability"
-    ],
-    "homepage": "https://github.com/axvilab/wiretap",
+    "suggest": {
+        "ext-redis": "Required for the Redis driver with PhpRedis",
+        "predis/predis": "Required for the Redis driver with Predis"
+    },
     "autoload": {
         "psr-4": {
             "Axvi\\Wiretap\\": "php/src/"
@@ -35,12 +47,23 @@
             "php/src/helpers.php"
         ]
     },
+    "autoload-dev": {
+        "psr-4": {
+            "Axvi\\Wiretap\\Tests\\": "php/tests/"
+        }
+    },
     "extra": {
         "laravel": {
             "providers": [
                 "Axvi\\Wiretap\\WiretapServiceProvider"
             ]
         }
+    },
+    "scripts": {
+        "test": "phpunit -c php/phpunit.xml"
+    },
+    "config": {
+        "sort-packages": true
     },
     "minimum-stability": "stable"
 }

@@ -1,7 +1,7 @@
 # Wiretap for Laravel
 
-[![Latest Version on Packagist](https://img.shields.io/packagist/v/axvi/wiretap-laravel.svg)](https://packagist.org/packages/axvi/wiretap-laravel)
-[![License](https://img.shields.io/packagist/l/axvi/wiretap-laravel.svg)](https://packagist.org/packages/axvi/wiretap-laravel)
+[![Latest Version on Packagist](https://img.shields.io/packagist/v/axvilab/wiretap-laravel.svg)](https://packagist.org/packages/axvilab/wiretap-laravel)
+[![License](https://img.shields.io/packagist/l/axvilab/wiretap-laravel.svg)](https://packagist.org/packages/axvilab/wiretap-laravel)
 
 Sends what your Laravel application does to [Wiretap](https://github.com/axvilab/wiretap), a server of your own that shows it: requests with their queries,
 jobs, emails and errors.
@@ -11,7 +11,7 @@ jobs, emails and errors.
 You need PHP 8.2, Laravel 12 or 13 and a [running Wiretap server](https://github.com/axvilab/wiretap/blob/master/docs/start/installation.md).
 
 ```bash
-composer require axvi/wiretap-laravel
+composer require axvilab/wiretap-laravel
 ```
 
 ```env
@@ -33,16 +33,18 @@ The value appears in Wiretap, and the page stays as it was.
 ## Documentation
 
 - [What is collected](https://github.com/axvilab/wiretap/blob/master/docs/guide/collecting.md): turn kinds off, leave out the noise, hide private fields
-- [Retry a failed job](https://github.com/axvilab/wiretap/blob/master/docs/guide/replay.md)
-- [Settings](https://github.com/axvilab/wiretap/blob/master/docs/reference/settings.md#the-package)
+- [Settings](https://github.com/axvilab/wiretap/blob/master/docs/reference/configuration.md#php)
+- [Upgrading from 0.1](https://github.com/axvilab/wiretap/blob/master/docs/further/upgrading.md)
 - [Every page](https://github.com/axvilab/wiretap/blob/master/docs/index.md)
 
 ## Testing
 
+From the repository's root, which holds the package's `composer.json`:
+
 ```bash
-composer test
+composer update && composer test
 ```
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](../LICENSE).
