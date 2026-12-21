@@ -1,207 +1,81 @@
+# The Wiretap server built from server/, with the PHP test app sending to it.
+#
+#   docker compose up -d --build
+#   docker compose exec app bash run-routes.sh http://localhost:8000
+#
+# Wiretap: http://localhost:8080 (admin@wiretap.local, the password below). The test app:
+# http://localhost:8000. Laravel 13 instead of 12: LARAVEL=^13.0 docker compose up -d.
 name: wiretap
 
+x-app: &app
+  build:
+    context: ./test-apps/php
+  volumes:
+    - ./test-apps/php:/var/www/html
+    # The package, from the root composer.json
+    - ./:/var/www/packages/wiretap:ro
+  environment: &app-env
+    LARAVEL: ${LARAVEL:-^12.0}
+    APP_ENV: local
+    APP_DEBUG: "true"
+    DB_CONNECTION: mysql
+    DB_HOST: mysql
+    DB_DATABASE: laravel
+    DB_USERNAME: root
+    DB_PASSWORD: secret
+    REDIS_HOST: redis
+    CACHE_STORE: redis
+    QUEUE_CONNECTION: redis
+    MAIL_MAILER: smtp
+    MAIL_HOST: wiretap
+    MAIL_PORT: "1025"
+    WIRETAP_ENABLED: "true"
+    WIRETAP_URL: http://wiretap:9090/ingest
+    WIRETAP_INGEST_KEY: ${WIRETAP_INGEST_KEY:-local-key}
+  depends_on:
+    - mysql
+    - redis
+    - wiretap
+
 services:
-  # === Core ===
-
   wiretap:
-    container_name: wiretap-go
-    build:
-      context: ./go-server
-      dockerfile: Dockerfile.dev
-    ports:
-      - "8080:8080"
-      - "9090:9090"
-      - "1025:1025"
-    volumes:
-      - ./go-server:/app
-      - wiretap-go-mod:/go/pkg/mod
-      - wiretap-go-build:/root/.cache/go-build
-      - wiretap-data:/data
-    environment:
-      - WIRETAP_STORAGE_PATH=/data/wiretap.duckdb
-      - WIRETAP_WEB_PORT=8080
-      - WIRETAP_INGEST_PORT=9090
-      - WIRETAP_SMTP_PORT=1025
-      - WIRETAP_PASSWORD=${WIRETAP_PASSWORD:-}
-      - WIRETAP_INGEST_KEY=${WIRETAP_INGEST_KEY:-}
-      - WIRETAP_APP_URL=http://app:8000
-      - WIRETAP_REPLAY_SECRET=${WIRETAP_REPLAY_SECRET:-}
-      - WIRETAP_REDIS_ADDR=redis:6379
-    networks:
-      - wiretap-net
-
-  # The Laravel Rust server: `docker compose up wiretap-rs`. Its read API on 8081 answers only
-  # with WIRETAP_PASSWORD set; without one it listens inside the container only.
-  wiretap-rs:
-    container_name: wiretap-rs
     build:
       context: ./server
     ports:
-      - "8081:8080"
-      - "9091:9090"
+      - "8080:8080"
+      - "9090:9090"
       - "4318:4318"
+      - "1025:1025"
     volumes:
-      - wiretap-rs-data:/data
+      - wiretap-data:/data
     environment:
-      - APP_URL=http://localhost:8081
-      - WIRETAP_PASSWORD=${WIRETAP_PASSWORD:-}
-      - WIRETAP_INGEST_KEY=${WIRETAP_INGEST_KEY:-}
-      - WIRETAP_RETENTION_DAYS=${WIRETAP_RETENTION_DAYS:-7}
-      - WIRETAP_MAX_SIZE=${WIRETAP_MAX_SIZE:-5GB}
-      - WIRETAP_SAMPLE=${WIRETAP_SAMPLE:-1}
-    networks:
-      - wiretap-net
-
-  frontend:
-    container_name: wiretap-frontend
-    image: node:22-alpine
-    working_dir: /app
-    command: sh -c "npm install && npm run dev -- --host 0.0.0.0"
-    ports:
-      - "5173:5173"
-    volumes:
-      - ./go-server/frontend:/app
-      - wiretap-node-modules:/app/node_modules
-    depends_on:
-      - wiretap
-    networks:
-      - wiretap-net
-
-  # === Infrastructure ===
+      WIRETAP_PASSWORD: ${WIRETAP_PASSWORD:-wiretap}
+      WIRETAP_INGEST_KEY: ${WIRETAP_INGEST_KEY:-local-key}
 
   mysql:
-    container_name: wiretap-mysql
     image: mysql:8.0
     environment:
       MYSQL_ROOT_PASSWORD: secret
-    ports:
-      - "3306:3306"
+      MYSQL_DATABASE: laravel
     volumes:
       - wiretap-mysql:/var/lib/mysql
-      - ./test-apps/init-databases.sql:/docker-entrypoint-initdb.d/init.sql
-    networks:
-      - wiretap-net
 
   redis:
-    container_name: wiretap-redis
     image: redis:7-alpine
-    ports:
-      - "6379:6379"
-    networks:
-      - wiretap-net
-
-  # === PHP test app (Laravel 12 by default, LARAVEL=^13.0 for 13) ===
 
   app:
-    container_name: wiretap-app
-    build:
-      context: ./test-apps/php
-      dockerfile: Dockerfile
+    <<: *app
     ports:
       - "8000:8000"
-    volumes:
-      - ./test-apps/php:/var/www/html
-      - ./php:/var/www/packages/wiretap
-    environment:
-      - LARAVEL=${LARAVEL:-^12.0}
-      - APP_ENV=local
-      - APP_DEBUG=true
-      - DB_CONNECTION=mysql
-      - DB_HOST=mysql
-      - DB_DATABASE=laravel
-      - DB_USERNAME=root
-      - DB_PASSWORD=secret
-      - REDIS_HOST=redis
-      - REDIS_DB=2
-      - CACHE_DRIVER=redis
-      - QUEUE_CONNECTION=redis
-      - MAIL_MAILER=smtp
-      - MAIL_HOST=wiretap-go
-      - MAIL_PORT=1025
-      - MAIL_ENCRYPTION=null
-      - WIRETAP_ENABLED=true
-      - WIRETAP_DRIVER=${WIRETAP_DRIVER:-http}
-      - WIRETAP_URL=http://wiretap-go:9090/ingest
-      - BROADCAST_DRIVER=redis
-    depends_on:
-      - mysql
-      - redis
-      - wiretap
-    networks:
-      - wiretap-net
 
   worker:
-    container_name: wiretap-worker
-    build:
-      context: ./test-apps/php
-      dockerfile: Dockerfile
+    <<: *app
     command: php artisan queue:work redis --tries=3
-    volumes:
-      - ./test-apps/php:/var/www/html
-      - ./php:/var/www/packages/wiretap
-    environment:
-      - APP_ENV=local
-      - DB_CONNECTION=mysql
-      - DB_HOST=mysql
-      - DB_DATABASE=laravel
-      - DB_USERNAME=root
-      - DB_PASSWORD=secret
-      - REDIS_HOST=redis
-      - REDIS_DB=2
-      - QUEUE_CONNECTION=redis
-      - WIRETAP_ENABLED=true
-      - WIRETAP_DRIVER=${WIRETAP_DRIVER:-http}
-      - WIRETAP_URL=http://wiretap-go:9090/ingest
-    depends_on:
-      - mysql
-      - redis
-      - wiretap
-    networks:
-      - wiretap-net
 
   scheduler:
-    container_name: wiretap-scheduler
-    build:
-      context: ./test-apps/php
-      dockerfile: Dockerfile
+    <<: *app
     command: bash -c "while true; do php artisan schedule:run --no-interaction; sleep 60; done"
-    volumes:
-      - ./test-apps/php:/var/www/html
-      - ./php:/var/www/packages/wiretap
-    environment:
-      - APP_ENV=local
-      - DB_CONNECTION=mysql
-      - DB_HOST=mysql
-      - DB_DATABASE=laravel
-      - DB_USERNAME=root
-      - DB_PASSWORD=secret
-      - REDIS_HOST=redis
-      - REDIS_DB=2
-      - QUEUE_CONNECTION=redis
-      - WIRETAP_ENABLED=true
-      - WIRETAP_DRIVER=${WIRETAP_DRIVER:-http}
-      - WIRETAP_URL=http://wiretap-go:9090/ingest
-    depends_on:
-      - mysql
-      - redis
-      - wiretap
-    networks:
-      - wiretap-net
-
-networks:
-  wiretap-net:
-    name: wiretap-net
 
 volumes:
-  wiretap-mysql:
-    name: wiretap-mysql
   wiretap-data:
-    name: wiretap-data
-  wiretap-rs-data:
-    name: wiretap-rs-data
-  wiretap-go-mod:
-    name: wiretap-go-mod
-  wiretap-go-build:
-    name: wiretap-go-build
-  wiretap-node-modules:
-    name: wiretap-node-modules
+  wiretap-mysql:

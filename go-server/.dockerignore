@@ -1,5 +1,0 @@
-tmp/
-frontend/node_modules/
-frontend/dist/
-*.duckdb
-*.duckdb.wal

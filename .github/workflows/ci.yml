@@ -15,45 +15,6 @@ permissions:
   contents: read
 
 jobs:
-  server:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    defaults:
-      run:
-        working-directory: go-server
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-go@v6
-        with:
-          go-version-file: go-server/go.mod
-          cache-dependency-path: go-server/go.sum
-      # The UI is embedded with go:embed; tests do not need a real build.
-      - name: Placeholder UI build
-        run: mkdir -p frontend/dist && touch frontend/dist/.keep
-      - name: Vet
-        run: go vet ./...
-      - name: Test
-        run: go test ./...
-
-  ui:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    defaults:
-      run:
-        working-directory: go-server/frontend
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: go-server/frontend/package-lock.json
-      - run: npm ci
-      - name: Test
-        run: npm test
-      - name: Build
-        run: npm run build
-
   package:
     runs-on: ubuntu-latest
     timeout-minutes: 10
