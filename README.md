@@ -11,7 +11,7 @@ one trace.
 - A time line of everything a request, job, command or scheduled task did: queries, cache, outgoing calls, mail, logs, exceptions
 - N+1 loops, duplicate and slow queries marked
 - Look at a value from your code without printing it: `wiretap($value)`, `wiretap!(value)`, `wiretap.Dump(ctx, value)`
-- A mail catcher on SMTP port 1025, each mail linked to the trace that sent it
+- A mail catcher on SMTP port 1025; mail from a PHP app is linked to the trace that sent it
 - Uptime, certificates, domains and heartbeats watched, with alerts in Telegram, Slack and Microsoft Teams
 - OpenTelemetry over HTTP on port 4318, for applications without an adapter
 

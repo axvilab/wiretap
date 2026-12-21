@@ -67,6 +67,6 @@ open it by another name or port, say so:
 ![Performance: the time of requests on a chart, the costliest queries and the N+1 hot spots](../screenshots/performance.png)
 
 The pages that look back over time choose the period with **1h**, **24h** and **7d**; the choice is in the address, `?period=7d`.
-The panel's pages before 0.2 were under `/admin`; those addresses lead to the same pages.
+Addresses under `/admin` lead to the same pages at the root.
 
 Next: [connect an application](adapters.md). Before others can reach the server, read [Security](../further/security.md).

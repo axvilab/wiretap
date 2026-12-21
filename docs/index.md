@@ -24,7 +24,7 @@ Docker container on your own server, so the data stays with you.
 - [Shows a trace](guide/traces.md): a request and everything it did, with N+1 loops, duplicate and slow queries marked.
 - [Retries a failed job](guide/retry.md) of a PHP app from its trace page.
 - [Takes a value out of your code](guide/helper.md) without printing it.
-- [Catches mail](guide/mail.md) sent to its SMTP port and links it to the trace that sent it.
+- [Catches mail](guide/mail.md) sent to its SMTP port, and links mail from a PHP app to the trace that sent it.
 - [Reads a Redis list](guide/redis.md) the PHP package pushes to, when the app can't reach the server.
 - [Watches your sites](guide/monitoring.md): uptime, certificates, domains and heartbeats, with alerts in Telegram, Slack or Microsoft Teams.
 
