@@ -5,6 +5,7 @@ use std::fmt::Debug;
 
 use laravel::db::QueryInfo;
 use laravel::event::Event;
+use laravel::http::client::PendingRequest;
 use laravel::http::{Middleware, Next, Request, Response};
 use laravel::queue::events::{JobOutcome, JobProcessed};
 use laravel::schedule::events::ScheduledTaskFinished;
@@ -51,6 +52,18 @@ impl Middleware for RecordRequest {
         }
 
         Ok(next.run(request).await)
+    }
+}
+
+/// Gives an outgoing call the `traceparent` of the request, job or command it is made in, unless
+/// the call sets its own.
+pub(crate) fn send_traceparent(request: PendingRequest) -> PendingRequest {
+    if request.header_value("traceparent").is_some() {
+        return request;
+    }
+    match layer::current().and_then(|frame| frame.with(|frame| frame.traceparent())) {
+        Some(traceparent) => request.header("traceparent", traceparent),
+        None => request,
     }
 }
 

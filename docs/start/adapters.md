@@ -50,6 +50,14 @@ Application::configure()
     })
 ```
 
+To pass the trace on to the services it calls, register the app's HTTP client with `wiretap_laravel::http`:
+
+```rust
+.with_services(|app| {
+    app.instance(wiretap_laravel::http(laravel::http::client::Client::new()));
+})
+```
+
 It records requests, queries with the file and line that made them, transactions, exceptions, validation errors, jobs, commands,
 scheduled tasks, cache calls, outgoing HTTP calls, mail, views and logs. What Laravel Rust gives no hook for, such as query values and
 mail content, is listed in its README: [rust/wiretap-laravel](https://github.com/axvilab/wiretap/blob/master/rust/wiretap-laravel/README.md).
