@@ -1,7 +1,7 @@
 # Wiretap for Laravel
 
-[![Latest Version on Packagist](https://img.shields.io/packagist/v/axvi/wiretap-laravel.svg)](https://packagist.org/packages/axvi/wiretap-laravel)
-[![License](https://img.shields.io/packagist/l/axvi/wiretap-laravel.svg)](https://packagist.org/packages/axvi/wiretap-laravel)
+[![Latest Version on Packagist](https://img.shields.io/packagist/v/axvilab/wiretap-laravel.svg)](https://packagist.org/packages/axvilab/wiretap-laravel)
+[![License](https://img.shields.io/packagist/l/axvilab/wiretap-laravel.svg)](https://packagist.org/packages/axvilab/wiretap-laravel)
 
 Sends what your Laravel application does to [Wiretap](https://github.com/axvilab/wiretap), a server of your own that shows it: requests with their queries,
 jobs, emails and errors.
@@ -11,7 +11,7 @@ jobs, emails and errors.
 You need PHP 8.2, Laravel 12 or 13 and a [running Wiretap server](https://github.com/axvilab/wiretap/blob/master/docs/start/installation.md).
 
 ```bash
-composer require axvi/wiretap-laravel
+composer require axvilab/wiretap-laravel
 ```
 
 ```env
@@ -45,4 +45,4 @@ composer test
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](../LICENSE).

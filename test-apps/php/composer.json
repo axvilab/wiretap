@@ -7,7 +7,7 @@
     "license": "MIT",
     "require": {
         "php": "^8.2",
-        "axvi/wiretap-laravel": "@dev",
+        "axvilab/wiretap-laravel": "@dev",
         "laravel/framework": "^12.0|^13.0",
         "laravel/tinker": "^2.10.1|^3.0",
         "spatie/laravel-health": "^1.39"

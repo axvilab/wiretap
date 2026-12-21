@@ -7,6 +7,7 @@ on:
       - "server/**"
       - "test-apps/**"
       - "php/**"
+      - "composer.json"
       - "rust/**"
       - "go/**"
       - ".github/workflows/server.yml"
@@ -15,6 +16,7 @@ on:
       - "server/**"
       - "test-apps/**"
       - "php/**"
+      - "composer.json"
       - "rust/**"
       - "go/**"
       - ".github/workflows/server.yml"
@@ -34,7 +36,7 @@ env:
   RUST_TOOLCHAIN: "1.99"
   # The PHP test app and the package it installs, for the format v2 end-to-end check
   PHP_APP: test-apps/php
-  PHP_PACKAGE: php
+  PHP_PACKAGE: .
   # The Laravel Rust test app, for the OpenTelemetry end-to-end check
   RUST_APP: test-apps/rust
 
