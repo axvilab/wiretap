@@ -8,9 +8,10 @@ set -euo pipefail
 id=$(find_trace '.kind == "request" and .name == "GET /api/chain" and .language == "php"')
 echo "trace $id"
 
-# Each app sends its part when it ends, the Go worker last
+# Each app sends its part from a sender of its own: wait for the PHP and Rust requests, the Go
+# request and the Go job
 for _ in $(seq 1 60); do
-    [ "$(get "/traces/$id" | jq '[.traces[] | select(.kind == "job" and .language == "go")] | length')" -gt 0 ] && break
+    [ "$(get "/traces/$id" | jq '.traces | length')" -ge 4 ] && break
     sleep 0.5
 done
 trace=$(get "/traces/$id")
