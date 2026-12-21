@@ -55,6 +55,7 @@ impl TableData for Requests {
     fn table(table: Table<Requests>) -> Table<Requests> {
         table
             .column(RequestRow::method)
+            .badge()
             .column(RequestRow::path)
             .searchable()
             .sortable()
