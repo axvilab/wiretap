@@ -326,6 +326,16 @@ fn language(language: Language) -> &'static str {
     }
 }
 
+/// The language as a badge, in a colour of its own wherever it shows.
+fn language_badge(language: Language) -> Badge {
+    let color = match language {
+        Language::Php => Color::Primary,
+        Language::Rust => Color::Warning,
+        Language::Go => Color::Info,
+    };
+    Badge::new(self::language(language)).color(color)
+}
+
 fn kind_word(kind: SpanKind) -> &'static str {
     match kind {
         SpanKind::Query => "Query",
@@ -426,7 +436,7 @@ fn bar(line: &Line<'_>, start: Timestamp, trace_id: &str) -> Bar {
     } else if let Item::Trace(trace) = item
         && let Some(language) = trace.language
     {
-        bar = bar.badge(Badge::new(self::language(language)));
+        bar = bar.badge(language_badge(language));
     }
     match item {
         Item::Span(span) => bar.when_some(span.location.clone(), Bar::note),
@@ -453,9 +463,7 @@ fn header(cx: &PageContext<User>, root: Option<&Trace>, trace_id: &str) -> Row {
                 row.add(Text::new(format!("user #{user}")))
             })
             .when_some(trace.service.clone(), |row, service| row.add(Badge::new(service)))
-            .when_some(trace.language, |row, language| {
-                row.add(Badge::new(self::language(language)).color(Color::Primary))
-            })
+            .when_some(trace.language, |row, language| row.add(language_badge(language)))
             .add(Text::new(cx.date_time(trace.started_at)));
     }
     row.add(Text::new(trace_id).mono().copyable().tooltip("The trace id"))
