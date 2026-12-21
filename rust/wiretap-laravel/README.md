@@ -32,6 +32,21 @@ WIRETAP_URL=http://localhost:9090/ingest
 There is nothing else to set up. Laravel Rust picks the database driver; the crate's `sqlite`,
 `postgres` and `mysql` features only matter when nothing else selects one.
 
+To pass the trace on to the services the app calls, register its HTTP client with
+`wiretap_laravel::http`. Each outgoing request then sends a `traceparent` header, so a service
+that sends to Wiretap too joins the trace:
+
+```rust
+use laravel::http::client::Client;
+
+Application::configure()
+    .with_services(|app| {
+        app.instance(wiretap_laravel::http(Client::new()));
+    })
+```
+
+If you already register a client, wrap yours: `wiretap_laravel::http(Client::new().timeout(...))`.
+
 ## Look at a value
 
 ```rust
@@ -96,7 +111,8 @@ fields. Case and `-`/`_` don't matter, so `*api_key*` covers `X-Api-Key`.
 | `wiretap!` | the value, label, file and line | |
 
 A request that sends a `traceparent` header joins the caller's trace. A job queued by a request
-joins the request's trace: the trace travels in the job's hidden context.
+joins the request's trace: the trace travels in the job's hidden context. With
+`wiretap_laravel::http`, outgoing requests send the trace on in a `traceparent` header.
 
 ## How it sends
 

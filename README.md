@@ -1,7 +1,8 @@
 # Wiretap
 
 One inspector for Laravel applications in PHP, Rust and Go: requests, queries, jobs, mail, logs, errors and uptime, on a server of your
-own. Wiretap runs in one Docker container, so the data stays with you.
+own. Wiretap runs in one Docker container, so the data stays with you. A request that goes through PHP, Rust and Go apps shows as
+one trace.
 
 ![A request on the time line, its N+1 loop marked, and the query picked](docs/screenshots/trace.png)
 
@@ -13,6 +14,8 @@ own. Wiretap runs in one Docker container, so the data stays with you.
 - A mail catcher on SMTP port 1025, each mail linked to the trace that sent it
 - Uptime, certificates, domains and heartbeats watched, with alerts in Telegram, Slack and Microsoft Teams
 - OpenTelemetry over HTTP on port 4318, for applications without an adapter
+
+![One request through a PHP, a Rust and a Go app, as one trace on the time line](docs/screenshots/chain.png)
 
 ## Run the server
 

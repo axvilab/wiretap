@@ -326,6 +326,16 @@ fn language(language: Language) -> &'static str {
     }
 }
 
+/// The language as a badge, in a colour of its own wherever it shows.
+fn language_badge(language: Language) -> Badge {
+    let color = match language {
+        Language::Php => Color::Primary,
+        Language::Rust => Color::Warning,
+        Language::Go => Color::Info,
+    };
+    Badge::new(self::language(language)).color(color)
+}
+
 fn kind_word(kind: SpanKind) -> &'static str {
     match kind {
         SpanKind::Query => "Query",
@@ -387,6 +397,8 @@ fn label(item: &Item) -> String {
         Item::Span(span) if span.kind == SpanKind::Query => {
             span.fingerprint.clone().unwrap_or_else(|| span.name.clone())
         }
+        // The method and address say what it is; the scheme stays in the side panel
+        Item::Span(span) if span.kind == SpanKind::Http => without_scheme(&span.name),
         Item::Span(span) => format!("{} · {}", kind_word(span.kind), span.name),
     };
     if text.chars().count() > 120 {
@@ -394,6 +406,15 @@ fn label(item: &Item) -> String {
     } else {
         text
     }
+}
+
+/// `GET http://inventory:8002/stock` as `GET inventory:8002/stock`.
+fn without_scheme(call: &str) -> String {
+    let Some(at) = call.find("://") else {
+        return call.to_owned();
+    };
+    let scheme_starts = call[..at].rfind(' ').map_or(0, |space| space + 1);
+    format!("{}{}", &call[..scheme_starts], &call[at + 3..])
 }
 
 fn bar(line: &Line<'_>, start: Timestamp, trace_id: &str) -> Bar {
@@ -415,7 +436,7 @@ fn bar(line: &Line<'_>, start: Timestamp, trace_id: &str) -> Bar {
     } else if let Item::Trace(trace) = item
         && let Some(language) = trace.language
     {
-        bar = bar.badge(Badge::new(self::language(language)));
+        bar = bar.badge(language_badge(language));
     }
     match item {
         Item::Span(span) => bar.when_some(span.location.clone(), Bar::note),
@@ -442,9 +463,7 @@ fn header(cx: &PageContext<User>, root: Option<&Trace>, trace_id: &str) -> Row {
                 row.add(Text::new(format!("user #{user}")))
             })
             .when_some(trace.service.clone(), |row, service| row.add(Badge::new(service)))
-            .when_some(trace.language, |row, language| {
-                row.add(Badge::new(self::language(language)).color(Color::Primary))
-            })
+            .when_some(trace.language, |row, language| row.add(language_badge(language)))
             .add(Text::new(cx.date_time(trace.started_at)));
     }
     row.add(Text::new(trace_id).mono().copyable().tooltip("The trace id"))
@@ -613,4 +632,22 @@ fn linked(parent: Option<String>, jobs: &[Trace], mails: &[(String, String)]) ->
         );
     }
     Section::new("Linked").add(row)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_outgoing_call_is_labelled_without_its_scheme() {
+        assert_eq!(
+            without_scheme("GET http://inventory:8002/api/stock"),
+            "GET inventory:8002/api/stock"
+        );
+        assert_eq!(
+            without_scheme("POST https://api.example.com/v1?a=http://b"),
+            "POST api.example.com/v1?a=http://b"
+        );
+        assert_eq!(without_scheme("GET /relative"), "GET /relative");
+    }
 }

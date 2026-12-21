@@ -224,3 +224,11 @@ Route::get('/sync-job', function () {
 
     return response()->json(['sync' => true]);
 });
+
+// === One request through PHP, Rust and Go: calls the Laravel Rust test app's /api/chain ===
+Route::get('/chain', function () {
+    $count = DB::select("SELECT 3 as items")[0]->items;
+    $response = Http::timeout(10)->get(env('CHAIN_NEXT_URL', 'http://127.0.0.1:8001/api/chain'));
+
+    return response()->json(['items' => $count, 'next' => $response->status()]);
+});

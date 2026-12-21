@@ -395,6 +395,7 @@ impl Visit for Fields<'_> {
 #[cfg(test)]
 mod tests {
     use laravel::config::Env;
+    use laravel::http::client::PendingRequest;
     use serde_json::json;
     use tracing_subscriber::filter::filter_fn;
     use tracing_subscriber::layer::SubscriberExt as _;
@@ -514,5 +515,29 @@ mod tests {
         assert_eq!(finished.len(), 1);
         assert_eq!(finished[0].trace.name, "app::Ship");
         assert!(finished[0].spans.is_empty());
+    }
+
+    #[test]
+    fn an_outgoing_call_carries_the_trace_it_is_made_in() {
+        let mut sent = None;
+        let finished = recorded(config(), || {
+            let job = tracing::info_span!(target: "laravel::queue", "job", id = "j1", job = "app::Sync");
+            let _entered = job.enter();
+            let request = crate::hooks::send_traceparent(PendingRequest::new().get("http://inventory.test/stock"));
+            sent = request.header_value("traceparent").map(str::to_owned);
+
+            let own =
+                PendingRequest::new().header("traceparent", "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01");
+            let own = crate::hooks::send_traceparent(own);
+            assert_eq!(
+                own.header_value("traceparent"),
+                Some("00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01")
+            );
+        });
+
+        let trace = &finished[0].trace;
+        assert_eq!(sent, Some(format!("00-{}-{}-01", trace.trace_id, trace.span_id)));
+        let outside = crate::hooks::send_traceparent(PendingRequest::new());
+        assert!(outside.header_value("traceparent").is_none());
     }
 }

@@ -485,3 +485,140 @@ jobs:
         run: |
           docker logs wiretap 2>&1 | tail -100
           tail -50 /tmp/go-serve.log || true
+
+  # One request through the three test apps: PHP calls Laravel Rust, which calls Laravel Go, which queues a job
+  e2e-chain:
+    needs: binary
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      WIRETAP_PASSWORD: ci-password
+      WIRETAP_INGEST_KEY: ci-ingest-key
+      WIRETAP_ENABLED: "true"
+      WIRETAP_URL: http://127.0.0.1:9090/ingest
+      APP_ENV: local
+      CACHE_STORE: array
+      MAIL_MAILER: log
+      RUST_ADAPTER_APP: test-apps/rust-adapter
+      GO_ADAPTER_APP: test-apps/go-adapter
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: wiretap-binary
+          path: binary
+      - run: chmod +x binary/wiretap
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: server
+          build-contexts: build=./binary
+          load: true
+          tags: wiretap-rs:ci
+          cache-from: type=gha,scope=wiretap-rs
+          cache-to: type=gha,mode=max,scope=wiretap-rs
+      - name: Start Wiretap
+        run: |
+          docker run -d --name wiretap -p 8080:8080 -p 9090:9090 \
+            -v wiretap:/data -e APP_URL=http://127.0.0.1:8080 \
+            -e WIRETAP_PASSWORD -e WIRETAP_INGEST_KEY \
+            wiretap-rs:ci
+          for _ in $(seq 1 60); do curl -fsS http://127.0.0.1:8080/up >/dev/null 2>&1 && break; sleep 1; done
+          curl -fsS http://127.0.0.1:8080/up
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ${{ env.RUST_ADAPTER_APP }}
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: ${{ env.GO_ADAPTER_APP }}/go.mod
+          cache-dependency-path: ${{ env.GO_ADAPTER_APP }}/go.sum
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          extensions: pdo_sqlite, curl, mbstring, zlib
+          coverage: none
+      # Each app by its own name, as services call each other
+      - name: Name the apps
+        run: echo "127.0.0.1 storefront pricing inventory" | sudo tee -a /etc/hosts
+      - name: Start the Laravel Go test app on port 8002
+        working-directory: ${{ env.GO_ADAPTER_APP }}
+        env:
+          APP_NAME: inventory
+          DATABASE_URL: sqlite://storage/app/database.sqlite
+          QUEUE_CONNECTION: database
+          CACHE_STORE: memory
+        run: |
+          go build -o app .
+          ./app migrate --force
+          ./app serve --port 8002 > /tmp/go-serve.log 2>&1 &
+          for _ in $(seq 1 30); do curl -fsS -o /dev/null http://127.0.0.1:8002/up 2>/dev/null && break; sleep 1; done
+      - name: Start the Laravel Rust test app on port 8001
+        working-directory: ${{ env.RUST_ADAPTER_APP }}
+        env:
+          APP_NAME: pricing
+          DB_CONNECTION: sqlite
+          DATABASE_URL: sqlite://storage/app/database.sqlite?mode=rwc
+          QUEUE_CONNECTION: database
+          CACHE_STORE: memory
+          CHAIN_NEXT_URL: http://inventory:8002/api/stock
+        run: |
+          cargo build --locked
+          APP=target/debug/wiretap-adapter-test-app
+          $APP migrate --force
+          $APP serve --port 8001 > /tmp/rust-serve.log 2>&1 &
+          for _ in $(seq 1 30); do curl -fsS -o /dev/null http://127.0.0.1:8001/up 2>/dev/null && break; sleep 1; done
+      - name: Start the PHP test app on port 8000
+        working-directory: ${{ env.PHP_APP }}
+        env:
+          APP_NAME: storefront
+          DB_CONNECTION: sqlite
+          QUEUE_CONNECTION: sync
+          SESSION_DRIVER: array
+          WIRETAP_DRIVER: http
+          CHAIN_NEXT_URL: http://pricing:8001/api/chain
+        run: |
+          sudo mkdir -p /var/www/packages
+          sudo ln -s "$GITHUB_WORKSPACE/$PHP_PACKAGE" /var/www/packages/wiretap
+          cp .env.example .env
+          touch database/database.sqlite
+          composer update --no-interaction --no-progress
+          php artisan key:generate --force
+          php artisan migrate --force
+          php artisan serve --host=127.0.0.1 --port=8000 > /tmp/php-serve.log 2>&1 &
+          for _ in $(seq 1 30); do curl -fsS -o /dev/null http://127.0.0.1:8000/up 2>/dev/null && break; sleep 1; done
+      - name: Send one request through PHP, Rust and Go
+        working-directory: ${{ env.GO_ADAPTER_APP }}
+        env:
+          APP_NAME: inventory
+          DATABASE_URL: sqlite://storage/app/database.sqlite
+          QUEUE_CONNECTION: database
+          CACHE_STORE: memory
+        run: |
+          curl -fsS http://storefront:8000/api/chain
+          # The worker sends the job as it exits
+          ./app queue:work --stop-when-empty
+      - name: Check what Wiretap stored
+        run: bash server/tests/e2e/chain.sh
+      # The data of the run, to look at the trace in the web interface
+      - name: Keep Wiretap's data
+        if: always()
+        run: |
+          docker stop wiretap
+          docker cp wiretap:/data wiretap-data
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: wiretap-chain-data
+          path: wiretap-data
+          retention-days: 3
+      - name: Logs
+        if: always()
+        run: |
+          docker logs wiretap 2>&1 | tail -100
+          tail -50 /tmp/php-serve.log || true
+          tail -50 /tmp/rust-serve.log || true
+          tail -50 /tmp/go-serve.log || true
+          tail -50 "$PHP_APP/storage/logs/laravel.log" || true

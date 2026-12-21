@@ -36,6 +36,8 @@ A new server, written with Laravel Rust, and adapters for Laravel Rust and Larav
 - Requests, queries with the place that ran them, transactions, exceptions, validation errors, jobs, commands, scheduled tasks, cache,
   outgoing HTTP, mail and logs, sent in format v2 from a background sender.
 - `wiretap!(value)` and `wiretap.Dump(ctx, value)` to look at a value.
+- `wiretap_laravel::http(client)` and `HTTP: wiretap.HTTP` send a `traceparent` header with outgoing requests, so the
+  service called joins the trace.
 
 ### Breaking
 - The PHP package is now `axvilab/wiretap-laravel`; `axvi/wiretap-laravel` stays at 0.1. The namespace `Axvi\Wiretap` is unchanged.

@@ -26,6 +26,7 @@ use std::time::Duration;
 use laravel::config::{Config, Env};
 use laravel::container::{Container, Registrar};
 use laravel::foundation::ServiceProvider;
+use laravel::http::client::Client;
 use tracing::Level;
 use tracing_subscriber::Layer as _;
 use tracing_subscriber::filter::filter_fn;
@@ -92,6 +93,22 @@ impl Drop for Flush {
     fn drop(&mut self) {
         self.0.flush(Duration::from_secs(2));
     }
+}
+
+/// Passes the trace on to the services the application calls, in a `traceparent` header, so a
+/// service that sends to Wiretap too joins the trace. Register the application's client with it:
+///
+/// ```no_run
+/// use laravel::http::client::Client;
+///
+/// laravel::Application::configure().with_services(|app| {
+///     app.instance(wiretap_laravel::http(Client::new()));
+/// });
+/// ```
+///
+/// A call that sets its own `traceparent` keeps it.
+pub fn http(client: Client) -> Client {
+    client.before_sending(hooks::send_traceparent)
 }
 
 /// Sends a value to Wiretap, shown in the trace of the request, job or command it belongs to,
