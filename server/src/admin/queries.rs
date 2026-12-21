@@ -72,6 +72,8 @@ impl TableData for Queries {
             .width(Width::Fr(3))
             .wrap()
             .limit(300)
+            // Under the query, which needs the width; the column is for those who want it apart
+            .helper(|row: &QueryRow| row.location.clone())
             .column(QueryRow::times)
             .sortable()
             .footer_sum()
@@ -98,7 +100,7 @@ impl TableData for Queries {
             .label("From")
             .code(CodeLanguage::Text)
             .searchable()
-            .visible_from(Screen::Laptop)
+            .hidden_by_default()
             .column(QueryRow::flag)
             .label("Flag")
             .badge()

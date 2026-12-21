@@ -75,6 +75,7 @@ impl TableData for Exceptions {
             .column(ExceptionRow::location)
             .label("Where")
             .code(CodeLanguage::Text)
+            .wrap()
             .searchable()
             .visible_from(Screen::Laptop)
             .column(ExceptionRow::last_seen)
