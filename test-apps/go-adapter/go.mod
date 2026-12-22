@@ -3,7 +3,7 @@ module app
 go 1.27
 
 require (
-	github.com/axvilab/wiretap/go/wiretap-laravel v0.0.0
+	github.com/axvilab/wiretap-laravel-go v0.2.2
 	go.laravel.com v0.4.0
 )
 
@@ -47,5 +47,3 @@ require (
 	modernc.org/memory v1.12.1 // indirect
 	modernc.org/sqlite v1.62.0 // indirect
 )
-
-replace github.com/axvilab/wiretap/go/wiretap-laravel => ../../go/wiretap-laravel

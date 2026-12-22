@@ -3690,6 +3690,8 @@ dependencies = [
 [[package]]
 name = "wiretap-laravel"
 version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ecc174ea48ed989c178dbef16cddecb1951ea52f3278dbfaa096e8cb045cf6de"
 dependencies = [
  "fastrand",
  "flate2",

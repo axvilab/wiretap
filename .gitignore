@@ -5,8 +5,6 @@ node_modules/
 .phpunit.result.cache
 *.sqlite
 *.sqlite-journal
-/composer.lock
-tests/compatibility/composer.lock
 
 # DuckDB
 *.duckdb

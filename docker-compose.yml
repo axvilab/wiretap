@@ -12,8 +12,6 @@ x-app: &app
     context: ./test-apps/php
   volumes:
     - ./test-apps/php:/var/www/html
-    # The package, from the root composer.json
-    - ./:/var/www/packages/wiretap:ro
   environment: &app-env
     LARAVEL: ${LARAVEL:-^12.0}
     APP_ENV: local

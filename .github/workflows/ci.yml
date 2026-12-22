@@ -15,28 +15,6 @@ permissions:
   contents: read
 
 jobs:
-  package:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    strategy:
-      fail-fast: false
-      matrix:
-        laravel: ["^12.0", "^13.0"]
-    steps:
-      - uses: actions/checkout@v5
-      - uses: shivammathur/setup-php@v2
-        with:
-          php-version: "8.4"
-          coverage: none
-      # The root composer.json is the package Packagist reads; its tests are in php/tests
-      - name: Unit tests
-        run: composer update --no-interaction --no-progress && composer test
-      - name: Laravel ${{ matrix.laravel }} compatibility tests
-        working-directory: tests/compatibility
-        run: |
-          composer require --no-interaction --no-progress -W --dev "laravel/framework:${{ matrix.laravel }}"
-          vendor/bin/phpunit
-
   test-app:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -55,7 +33,6 @@ jobs:
           coverage: none
       - name: Install on Laravel ${{ matrix.laravel }}
         run: |
-          composer config repositories.wiretap path ../..
           composer update --no-interaction --no-progress --with "laravel/framework:${{ matrix.laravel }}"
           php artisan --version
       - name: Boot and run the test routes

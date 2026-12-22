@@ -3,7 +3,7 @@ package jobs
 import (
 	"context"
 
-	"github.com/axvilab/wiretap/go/wiretap-laravel"
+	"github.com/axvilab/wiretap-laravel-go"
 	"go.laravel.com/db"
 )
 

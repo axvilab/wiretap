@@ -8,7 +8,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/axvilab/wiretap/go/wiretap-laravel"
+	"github.com/axvilab/wiretap-laravel-go"
 	"go.laravel.com/cache"
 	"go.laravel.com/config"
 	"go.laravel.com/db"

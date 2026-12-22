@@ -31,7 +31,7 @@ composer require axvilab/wiretap-laravel
 There is nothing else to set up: the package registers itself. It records requests, queries with their values, exceptions, jobs, mail,
 cache calls, notifications, outgoing HTTP calls, sign-ins, gates, dumps, validation errors, transactions, commands, scheduled tasks, logs,
 model events, views and broadcasts. Each kind can be turned off or trimmed: [What the PHP package collects](../guide/collecting.md).
-Its README: [php/README.md](https://github.com/axvilab/wiretap/blob/master/php/README.md).
+Its repository: [wiretap-laravel](https://github.com/axvilab/wiretap-laravel).
 
 ## Rust
 
@@ -60,20 +60,20 @@ To pass the trace on to the services it calls, register the app's HTTP client wi
 
 It records requests, queries with the file and line that made them, transactions, exceptions, validation errors, jobs, commands,
 scheduled tasks, cache calls, outgoing HTTP calls, mail, views and logs. What Laravel Rust gives no hook for, such as query values and
-mail content, is listed in its README: [rust/wiretap-laravel](https://github.com/axvilab/wiretap/blob/master/rust/wiretap-laravel/README.md).
+mail content, is listed in its README: [wiretap-laravel-rs](https://github.com/axvilab/wiretap-laravel-rs).
 
 ## Go
 
 For [Laravel Go](https://github.com/laravel/go-framework) 0.4.
 
 ```bash
-go get github.com/axvilab/wiretap/go/wiretap-laravel
+go get github.com/axvilab/wiretap-laravel-go
 ```
 
 Add three lines to the options in `bootstrap/app.go`:
 
 ```go
-import "github.com/axvilab/wiretap/go/wiretap-laravel"
+import "github.com/axvilab/wiretap-laravel-go"
 
 func Options() laravel.Options {
 	return laravel.Options{
@@ -87,7 +87,7 @@ func Options() laravel.Options {
 
 It records requests, queries with the file and line that made them, transactions, exceptions, validation errors, jobs, commands,
 scheduled tasks, cache calls, outgoing HTTP calls, mail and logs. What Laravel Go gives no hook for is listed in its README:
-[go/wiretap-laravel](https://github.com/axvilab/wiretap/blob/master/go/wiretap-laravel/README.md).
+[wiretap-laravel-go](https://github.com/axvilab/wiretap-laravel-go).
 
 ## Without an adapter
 

@@ -1,7 +1,7 @@
 package bootstrap
 
 import (
-	"github.com/axvilab/wiretap/go/wiretap-laravel"
+	"github.com/axvilab/wiretap-laravel-go"
 	laravel "go.laravel.com"
 	"go.laravel.com/db"
 	"go.laravel.com/db/sqlite"
