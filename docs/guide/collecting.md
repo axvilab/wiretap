@@ -7,8 +7,8 @@ order: 8
 # What the PHP package collects
 
 The Rust and Go adapters list what they collect, and how to leave things out, in their READMEs:
-[Rust](https://github.com/axvilab/wiretap/blob/master/rust/wiretap-laravel/README.md),
-[Go](https://github.com/axvilab/wiretap/blob/master/go/wiretap-laravel/README.md).
+[Rust](https://github.com/axvilab/wiretap-laravel-rs),
+[Go](https://github.com/axvilab/wiretap-laravel-go).
 
 ```bash
 php artisan vendor:publish --tag=wiretap-config

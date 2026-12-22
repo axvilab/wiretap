@@ -5,19 +5,11 @@
 ```
 wiretap/
 ├── server/                 # the server: Laravel Rust, DuckDB, the Navis web interface
-├── php/                    # the PHP package, axvilab/wiretap-laravel (its composer.json is at the root)
-├── rust/wiretap-laravel/   # the Laravel Rust adapter, the wiretap-laravel crate
-├── go/wiretap-laravel/     # the Laravel Go adapter, a Go module
 ├── test-apps/              # applications the end-to-end checks drive: php, rust (OpenTelemetry),
 │                           # rust-adapter, go-adapter
-├── tests/compatibility/    # the PHP package against Laravel 12 and 13
 ├── docs/                   # the documentation
-├── composer.json           # the PHP package, as Packagist reads it
 └── docker-compose.yml      # the server with the PHP test app, MySQL and Redis
 ```
-
-PHP and Go need not be installed: their commands below run in Docker. Remove the containers after
-(`--rm` does it).
 
 ## The server
 
@@ -33,41 +25,11 @@ cargo run -- migrate && cargo run
 
 DuckDB is compiled from source on the first build, which takes a while.
 
-## The PHP package
+## The adapters
 
-From the repository's root:
-
-```bash
-docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -e COMPOSER_HOME=/tmp/composer \
-  -v "$PWD":/repo -w /repo composer:2 sh -c 'composer update && composer test'
-```
-
-Against a Laravel version:
-
-```bash
-docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -e COMPOSER_HOME=/tmp/composer \
-  -v "$PWD":/repo -w /repo/tests/compatibility composer:2 \
-  sh -c 'composer require -W --dev "laravel/framework:^13.0" && vendor/bin/phpunit'
-```
-
-## The Rust adapter
-
-From `rust/wiretap-laravel/`:
-
-```bash
-cargo fmt --check
-cargo clippy --locked --all-targets -- -D warnings
-cargo test --locked
-```
-
-## The Go adapter
-
-From the repository's root:
-
-```bash
-docker run --rm -v "$PWD":/src -w /src/go/wiretap-laravel golang:1.27 \
-  sh -c 'test -z "$(gofmt -l .)" && go vet ./... && go test -race ./...'
-```
+Each has a repository of its own, with its tests: [PHP](https://github.com/axvilab/wiretap-laravel),
+[Laravel Rust](https://github.com/axvilab/wiretap-laravel-rs), [Laravel Go](https://github.com/axvilab/wiretap-laravel-go). The test apps
+here install the published ones.
 
 ## End to end
 

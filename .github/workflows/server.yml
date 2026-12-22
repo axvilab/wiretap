@@ -6,19 +6,11 @@ on:
     paths:
       - "server/**"
       - "test-apps/**"
-      - "php/**"
-      - "composer.json"
-      - "rust/**"
-      - "go/**"
       - ".github/workflows/server.yml"
   pull_request:
     paths:
       - "server/**"
       - "test-apps/**"
-      - "php/**"
-      - "composer.json"
-      - "rust/**"
-      - "go/**"
       - ".github/workflows/server.yml"
 
 concurrency:
@@ -34,9 +26,8 @@ env:
   CARGO_PROFILE_DEV_DEBUG: "0"
   CARGO_PROFILE_TEST_DEBUG: "0"
   RUST_TOOLCHAIN: "1.99"
-  # The PHP test app and the package it installs, for the format v2 end-to-end check
+  # The PHP test app for the format v2 end-to-end check
   PHP_APP: test-apps/php
-  PHP_PACKAGE: .
   # The Laravel Rust test app, for the OpenTelemetry end-to-end check
   RUST_APP: test-apps/rust
 
@@ -187,9 +178,6 @@ jobs:
       - name: Install the PHP test app with the package
         working-directory: ${{ env.PHP_APP }}
         run: |
-          # composer.json finds the package at the path the docker-compose setup mounts it on
-          sudo mkdir -p /var/www/packages
-          sudo ln -s "$GITHUB_WORKSPACE/$PHP_PACKAGE" /var/www/packages/wiretap
           cp .env.example .env
           composer update --no-interaction --no-progress
           php artisan key:generate --force
@@ -296,26 +284,7 @@ jobs:
           docker logs wiretap 2>&1 | tail -100
           tail -50 /tmp/rust-serve.log || true
 
-  # The Laravel Rust adapter, the `wiretap-laravel` crate
-  adapter-rust:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    defaults:
-      run:
-        working-directory: rust/wiretap-laravel
-    steps:
-      - uses: actions/checkout@v5
-      - uses: dtolnay/rust-toolchain@master
-        with:
-          toolchain: ${{ env.RUST_TOOLCHAIN }}
-          components: rustfmt, clippy
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: rust/wiretap-laravel
-      - run: cargo fmt --check
-      - run: cargo clippy --locked --all-targets -- -D warnings
-      - run: cargo test --locked --no-fail-fast
-
+  # The wiretap-laravel crate
   e2e-rust:
     needs: binary
     runs-on: ubuntu-latest
@@ -393,24 +362,7 @@ jobs:
           docker logs wiretap 2>&1 | tail -100
           tail -50 /tmp/rust-serve.log || true
 
-  # The Laravel Go adapter, the wiretap-laravel module
-  adapter-go:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    defaults:
-      run:
-        working-directory: go/wiretap-laravel
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: go/wiretap-laravel/go.mod
-          cache-dependency-path: go/wiretap-laravel/go.sum
-      - name: gofmt
-        run: test -z "$(gofmt -l . | tee /dev/stderr)"
-      - run: go vet ./...
-      - run: go test -race ./...
-
+  # The wiretap-laravel-go module
   e2e-go:
     needs: binary
     runs-on: ubuntu-latest
@@ -580,8 +532,6 @@ jobs:
           WIRETAP_DRIVER: http
           CHAIN_NEXT_URL: http://pricing:8001/api/chain
         run: |
-          sudo mkdir -p /var/www/packages
-          sudo ln -s "$GITHUB_WORKSPACE/$PHP_PACKAGE" /var/www/packages/wiretap
           cp .env.example .env
           touch database/database.sqlite
           composer update --no-interaction --no-progress

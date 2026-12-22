@@ -85,5 +85,5 @@ The same variables in both:
 | `WIRETAP_BUFFER_SIZE` | `1000` | finished traces waiting to be sent; when it is full the oldest is dropped |
 
 The service name is `APP_NAME`; log lines are kept at the level of `LOG_LEVEL`. Paths and commands to leave out are set in code: see
-the READMEs of the [Rust](https://github.com/axvilab/wiretap/blob/master/rust/wiretap-laravel/README.md#settings) and
-[Go](https://github.com/axvilab/wiretap/blob/master/go/wiretap-laravel/README.md#settings) adapters.
+the READMEs of the [Rust](https://github.com/axvilab/wiretap-laravel-rs#settings) and
+[Go](https://github.com/axvilab/wiretap-laravel-go#settings) adapters.

@@ -1,5 +1,13 @@
 # Changelog
 
+The adapters have changelogs of their own: [PHP](https://github.com/axvilab/wiretap-laravel/blob/main/CHANGELOG.md),
+[Rust](https://github.com/axvilab/wiretap-laravel-rs/blob/main/CHANGELOG.md), [Go](https://github.com/axvilab/wiretap-laravel-go/blob/main/CHANGELOG.md).
+
+## Unreleased
+
+- The PHP, Laravel Rust and Laravel Go adapters have repositories of their own. The Go module is now
+  `github.com/axvilab/wiretap-laravel-go`.
+
 ## 0.2.1 - 2026-12-22
 
 ### Server (`ghcr.io/axvilab/wiretap`)
