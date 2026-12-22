@@ -10,5 +10,5 @@ publish = false
 name = "app"
 
 [dependencies]
-laravel-rust = { version = "0.4", default-features = false, features = ["database-sqlite", "opentelemetry"] }
+laravel-rust = { version = "0.5", default-features = false, features = ["database-sqlite", "opentelemetry"] }
 serde = { version = "1", features = ["derive"] }
