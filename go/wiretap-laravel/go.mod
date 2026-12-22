@@ -1,3 +1,4 @@
+// Deprecated: the module moved to github.com/axvilab/wiretap-laravel-go.
 module github.com/axvilab/wiretap/go/wiretap-laravel
 
 go 1.27
