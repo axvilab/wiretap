@@ -31,8 +31,8 @@ Open <http://localhost:8080> and sign in as `admin@wiretap.local` with that pass
 | Framework | Install |
 |---|---|
 | Laravel 12 or 13, PHP 8.2+ | `composer require axvilab/wiretap-laravel` |
-| [Laravel Rust](https://github.com/laravel/rust-framework) 0.4 | `cargo add wiretap-laravel`, then `providers.add(wiretap_laravel::Wiretap)` |
-| [Laravel Go](https://github.com/laravel/go-framework) 0.4 | `go get github.com/axvilab/wiretap-laravel-go`, then three lines in `bootstrap/app.go` |
+| [Laravel Rust](https://github.com/laravel/rust-framework) 0.5 | `cargo add wiretap-laravel`, then `providers.add(wiretap_laravel::Wiretap)` |
+| [Laravel Go](https://github.com/laravel/go-framework) 0.4 or later | `go get github.com/axvilab/wiretap-laravel-go`, then three lines in `bootstrap/app.go` |
 
 Then in `.env`:
 

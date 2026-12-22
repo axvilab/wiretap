@@ -35,7 +35,7 @@ Its repository: [wiretap-laravel](https://github.com/axvilab/wiretap-laravel).
 
 ## Rust
 
-For [Laravel Rust](https://github.com/laravel/rust-framework) 0.4.
+For [Laravel Rust](https://github.com/laravel/rust-framework) 0.5.
 
 ```bash
 cargo add wiretap-laravel
@@ -64,7 +64,7 @@ mail content, is listed in its README: [wiretap-laravel-rs](https://github.com/a
 
 ## Go
 
-For [Laravel Go](https://github.com/laravel/go-framework) 0.4.
+For [Laravel Go](https://github.com/laravel/go-framework) 0.4 or later.
 
 ```bash
 go get github.com/axvilab/wiretap-laravel-go

@@ -16,13 +16,13 @@ axum = { version = "0.8", default-features = false, features = ["http1", "tokio"
 flate2 = "1"
 # Reads the body of an uptime check bit by bit, up to a limit
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
-laravel-duckdb = "0.4"
+laravel-duckdb = "0.5"
 # `redis`: the framework's Redis connections, for reading the list the PHP package pushes to
-laravel-rust = { version = "0.4", default-features = false, features = ["database-sqlite", "redis"] }
+laravel-rust = { version = "0.5", default-features = false, features = ["database-sqlite", "redis"] }
 # The web interface: an admin panel for Laravel Rust
-navis = { version = "0.11.2", features = ["sqlite"] }
+navis = { version = "0.12", features = ["sqlite"] }
 # The lists over DuckDB: search, filters, sort, tabs, footers and pages
-navis-duckdb = "0.1"
+navis-duckdb = "0.2"
 # MIME: bodies, attachments and charsets of caught mail
 mail-parser = "1"
 opentelemetry-proto = { version = "0.33", default-features = false, features = ["gen-tonic-messages", "trace", "with-serde"] }
