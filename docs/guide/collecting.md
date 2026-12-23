@@ -122,7 +122,7 @@ It applies everywhere data is collected, at any depth:
 - the headers and the JSON or form body of an outgoing call and of its answer;
 - query values, when the SQL compares them with a column of such a name or writes them there: `where "remember_token" = ?`,
   `lower(email) = ?`, `"email"::text ilike ?`, `"data"->>'email' = ?`, `insert into users (email, password) ...`;
-- the fields of a query value that is JSON;
+- the fields of a query value that is JSON, and the same text beside another column, as in a search over a name and an email;
 - log context, view data, the data of jobs, notifications and broadcasts.
 
 A query value with no column near it, such as `select ?`, is masked when the SQL has a secret name anywhere. An insert that doesn't name
@@ -134,6 +134,6 @@ already exists` becomes `Key (email)=(***) already exists`. The SQLSTATE and the
 goes for exceptions, failed jobs and log lines. A log line that has only the text of the error, without the exception in its context,
 loses the SQL as well.
 
-Exceptions are sent without the arguments of each call in their stack. An object in the log context, such as a model, is sent as it turns
-into JSON, without masking: log the fields you need as an array. Text that isn't split into fields, such as a dump or the body of an
+Exceptions are sent without the arguments of each call in their stack. An object in the log context, such as a model, is masked by the names of its
+fields too. Text that isn't split into fields, such as a dump or the body of an
 email, is sent as it is. Add the names of what is private in your application.
