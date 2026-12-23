@@ -54,6 +54,22 @@ makes `config/wiretap.php`, with a part for each kind of event.
 
 It is the address for a request, the SQL for a query and the class for a job.
 
+## Queries without values
+
+```php
+'queries' => [
+    'enabled' => true,
+    'ignore' => [],
+    'bindings' => 'none',
+],
+```
+
+`'bindings'` is `'all'` unless you change it: values are sent, except those of [secret columns](#hide-secrets). With `'none'` no value of
+a query is sent. Strings in single quotes and numbers written into the SQL itself become `?`, in the text of database errors too.
+
+Without values each query of a loop counts as different, so an N+1 loop is still found ([Traces](traces.md#what-is-marked)); duplicates
+are not.
+
 ## Keep less of each
 
 `body`, `payload`, `data`, `context` and `response_body` say how much is kept:
@@ -104,9 +120,20 @@ It applies everywhere data is collected, at any depth:
 
 - the headers and body of a request, and the query values of the URL of an outgoing call;
 - the headers and the JSON or form body of an outgoing call and of its answer;
-- query values, when the SQL compares or inserts them into a column with such a name (`where "remember_token" = ?`,
-  `insert into users (email, password) ...`);
+- query values, when the SQL compares them with a column of such a name or writes them there: `where "remember_token" = ?`,
+  `lower(email) = ?`, `"email"::text ilike ?`, `"data"->>'email' = ?`, `insert into users (email, password) ...`;
+- the fields of a query value that is JSON;
 - log context, view data, the data of jobs, notifications and broadcasts.
 
-Exceptions are sent without the arguments of each call in their stack. Text that isn't split into fields, such as a dump or the body of an
+A query value with no column near it, such as `select ?`, is masked when the SQL has a secret name anywhere. An insert that doesn't name
+its columns (`insert into users values (?, ?)`) says nothing about its values, so they are sent; so is a value written into the SQL
+itself (`where email = 'ann@example.com'`). `'bindings' => 'none'` hides both.
+
+The text of a database error is sent without values, whatever the settings: the SQL keeps its `?`, and `Key (email)=(ann@example.com)
+already exists` becomes `Key (email)=(***) already exists`. The SQLSTATE and the names of tables, columns and constraints stay. This
+goes for exceptions, failed jobs and log lines. A log line that has only the text of the error, without the exception in its context,
+loses the SQL as well.
+
+Exceptions are sent without the arguments of each call in their stack. An object in the log context, such as a model, is sent as it turns
+into JSON, without masking: log the fields you need as an array. Text that isn't split into fields, such as a dump or the body of an
 email, is sent as it is. Add the names of what is private in your application.

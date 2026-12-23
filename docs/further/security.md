@@ -61,6 +61,11 @@ The adapters replace the values of secret fields with `***` before anything is s
 PHP `mask_fields` in [the config](../guide/collecting.md#hide-secrets), in Rust and Go `WIRETAP_MASK_FIELDS`. Text that isn't split
 into fields, such as a dump or the body of a mail, is sent as it is.
 
+The PHP package also takes the values out of the text of database errors, and masks query values by the column they belong to. Names,
+addresses and phone numbers are not on the list: add `*email*`, `*phone*` and the like when your users' data must stay in the
+application. To send no query values at all, set `'bindings' => 'none'` for
+[queries](../guide/collecting.md#queries-without-values).
+
 ## Caught mail
 
 A mail's HTML is shown in a sandboxed frame without scripts or forms, and pictures from other sites stay off until asked for.
