@@ -5,8 +5,6 @@ use std::path::PathBuf;
 use laravel_duckdb as duck;
 
 use super::{Buffer, Item, Refusal, buffer, decode};
-use crate::config::Wiretap;
-use crate::telemetry::sample::keeps;
 use crate::telemetry::{Batch, Mail};
 
 /// Bytes of payloads taken from memory in one round.
@@ -34,7 +32,6 @@ struct Pending {
 /// in the spool for the next tick.
 pub async fn drain() -> laravel::Result<()> {
     let buffer = buffer().await?;
-    let sample = laravel::config().section::<Wiretap>().sample;
 
     for _ in 0..ROUNDS {
         let waiting = take(&buffer).await?;
@@ -45,10 +42,7 @@ pub async fn drain() -> laravel::Result<()> {
         let mut pending = Vec::with_capacity(waiting.len());
         for (item, file) in waiting {
             match decode(&item) {
-                Ok(mut batch) => {
-                    batch.retain_traces(|trace_id| keeps(trace_id, sample));
-                    pending.push(Pending { item, file, batch });
-                }
+                Ok(batch) => pending.push(Pending { item, file, batch }),
                 Err(refusal) => reject(&buffer, &item, file.as_ref(), &refusal).await,
             }
         }

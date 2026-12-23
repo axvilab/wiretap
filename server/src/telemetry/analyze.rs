@@ -13,6 +13,9 @@ pub const SLOW_QUERY_MS: f64 = 100.0;
 /// The same query from the same place, with different values, this many times is an N+1 loop.
 pub const N_PLUS_ONE_AT: usize = 5;
 
+/// What the adapters send in place of a secret value.
+const MASK: &str = "***";
+
 /// The query with its values taken out, so the same query with other values looks the same:
 /// strings and numbers become `?`, `$1` becomes `?`, `IN (?, ?, ?)` becomes `IN (?)`, and
 /// whitespace shrinks to one space.
@@ -154,20 +157,14 @@ fn flag_trace(spans: &mut [Span], queries: &[usize]) -> Flags {
             .entry((fingerprint.clone(), span.location.clone()))
             .or_default()
             .push(index);
-        if let Some(bindings) = span.attributes.get("bindings").filter(|b| !b.is_null()) {
-            repeats
-                .entry((fingerprint, bindings.to_string()))
-                .or_default()
-                .push(index);
+        if let Some(values) = values(span) {
+            repeats.entry((fingerprint, values)).or_default().push(index);
         }
     }
 
     for group in places.values() {
-        let values: HashSet<Option<String>> = group
-            .iter()
-            .map(|&index| spans[index].attributes.get("bindings").map(Value::to_string))
-            .collect();
-        // Without values, as from OpenTelemetry, each query counts as different.
+        let values: HashSet<Option<String>> = group.iter().map(|&index| values(&spans[index])).collect();
+        // Without values, as from OpenTelemetry or when they are masked, each query counts as different.
         let different = if values.contains(&None) {
             group.len()
         } else {
@@ -189,6 +186,18 @@ fn flag_trace(spans: &mut [Span], queries: &[usize]) -> Flags {
     }
 
     flags
+}
+
+/// The values of a query, or `None` when they aren't known: not sent, or masked by the app.
+fn values(span: &Span) -> Option<String> {
+    let bindings = span.attributes.get("bindings").filter(|bindings| !bindings.is_null())?;
+    let masked = |value: &Value| value.as_str() == Some(MASK);
+    let hidden = match bindings {
+        Value::Array(values) => values.iter().any(masked),
+        Value::Object(values) => values.values().any(masked),
+        _ => false,
+    };
+    (!hidden).then(|| bindings.to_string())
 }
 
 fn mark(span: &mut Span, flag: &str) {
@@ -352,6 +361,27 @@ mod tests {
         assert_eq!(traces[0].duplicate_queries, 4);
         assert!(spans[0].attributes.get("duplicate").is_none());
         assert_eq!(spans[1].attributes["duplicate"], json!(true));
+    }
+
+    #[test]
+    fn a_loop_over_a_masked_column_is_n_plus_one_not_duplicates() {
+        let mut traces = [trace()];
+        let mut spans: Vec<Span> = (1..=5)
+            .map(|i| {
+                query(
+                    &format!("q{i}"),
+                    "root",
+                    "select * from users where email = ?",
+                    json!(["***"]),
+                    1.0,
+                )
+            })
+            .collect();
+
+        flag_queries(&mut traces, &mut spans);
+
+        assert!(traces[0].n_plus_one);
+        assert_eq!(traces[0].duplicate_queries, 0);
     }
 
     #[test]

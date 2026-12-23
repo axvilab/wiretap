@@ -22,7 +22,7 @@ was: [reference/settings.md]
 | `SERVER_HOST` | `0.0.0.0` with a password, `127.0.0.1` without | the address the web port listens on |
 | `WIRETAP_RETENTION_DAYS` | `7` | days of data kept; `0` keeps everything |
 | `WIRETAP_MAX_SIZE` | none | the most the data and mail files may take, such as `5GB` or `512MB`; the oldest goes first |
-| `WIRETAP_SAMPLE` | `1` | the share of traces kept, from `0` to `1`, such as `0.2`; a trace is kept or dropped whole, chosen by its id |
+| `WIRETAP_SAMPLE` | `1` | the share of ordinary traces kept, from `0` to `1`, such as `0.2`; one that failed or was slow is always kept ([What is kept](../further/security.md#what-is-kept)) |
 | `WIRETAP_MAIL_MAX_SIZE` | `25MB` | the largest message the SMTP port takes |
 | `WIRETAP_MAIL_PATH` | `/data/mail` in the image | where caught mail keeps its raw message and attachments |
 | `WIRETAP_SPOOL_PATH` | `/data/spool` in the image | where payloads wait on disk when memory is full; one that can't be read goes to `rejected/` there, with the reason beside it |
@@ -76,7 +76,7 @@ The same variables in both:
 | `WIRETAP_ENABLED` | `false` | nothing is recorded or sent unless `true` |
 | `WIRETAP_URL` | `http://localhost:9090/ingest` | the server's ingest port |
 | `WIRETAP_INGEST_KEY` | none | the server's ingest key, sent as `X-Wiretap-Key` |
-| `WIRETAP_SAMPLE` | `1` | the share of traces sent, chosen by trace id as the server chooses |
+| `WIRETAP_SAMPLE` | `1` | the share of traces sent, chosen by trace id as the server chooses; what failed is always sent |
 | `WIRETAP_MASK_FIELDS` | none | more secret keys, separated by commas, on top of the defaults |
 | `WIRETAP_TIMEOUT_MS` | `2000` | how long one send may take |
 | `WIRETAP_MAX_EVENTS` | `2000` | spans kept per trace; more are counted |

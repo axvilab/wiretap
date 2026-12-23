@@ -106,6 +106,10 @@ pub fn configure() -> ApplicationBuilder {
                 .name("wiretap-monitor")
                 .when(|host| host.is_server());
             ticks
+                .every(5.minutes(), storage::sample)
+                .name("wiretap-sample")
+                .when(|host| host.is_server());
+            ticks
                 .every(1.minutes(), storage::enforce_max_size)
                 .name("wiretap-max-size")
                 .when(|host| host.is_server());

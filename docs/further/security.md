@@ -78,5 +78,17 @@ errors never carry them.
 
 ## What is kept
 
-Seven days, or `WIRETAP_RETENTION_DAYS`, and no more than `WIRETAP_MAX_SIZE`. In production, `WIRETAP_SAMPLE=0.2` keeps one trace in
-five, on the server or, with the same variable, already in the Rust and Go adapters.
+Seven days, or `WIRETAP_RETENTION_DAYS`, and no more than `WIRETAP_MAX_SIZE`. In production, `WIRETAP_SAMPLE=0.2` on the server
+keeps one ordinary trace in five.
+
+A trace that needs a look is kept whatever the share, with all its parts:
+
+- something in it failed: an exception, an error in the log, a `5xx` answer, a failed job, a command that ended with an error;
+- a request took a second or more, or a query 100 ms or more;
+- it has an N+1 loop.
+
+Every trace is stored as it comes, and shown. The server looks at it once it has been quiet for 10 minutes, so a job that fails a few
+minutes after its request keeps the request too. A part that comes later than that is kept or left out on its own.
+
+The Rust and Go adapters read the same variable, to send less. An adapter knows only its own part of a trace: it always sends a request,
+job or command that failed, but not the slow ones and N+1 loops, nor the parts of other apps. To keep those, set the share on the server only.

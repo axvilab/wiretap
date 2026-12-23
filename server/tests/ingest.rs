@@ -138,13 +138,116 @@ async fn spooled_payloads_are_written_later(app: Application) {
     assert!(spool.oldest(10).await.unwrap().is_empty());
 }
 
+/// A payload of format v2 with one part of a trace, `minutes` after the start of the others.
+fn part(trace_id: &str, span_id: &str, minutes: i32, more: &Value) -> Value {
+    let started = 1_734_700_000.0 + f64::from(minutes) * 60.0;
+    let mut trace = json!({"trace_id": trace_id, "span_id": span_id, "kind": "request", "name": "GET /", "status": 200,
+        "started_at": started, "duration_ms": 20.0});
+    trace.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+    json!({"v": 2, "resource": {"service": "shop", "language": "php"}, "traces": [trace],
+        "spans": [{"trace_id": trace_id, "span_id": format!("{span_id}-q"), "parent_span_id": span_id, "kind": "query",
+                   "name": "select 1", "started_at": started, "duration_ms": 1.0}]})
+}
+
+async fn sample_after(minutes: i64) {
+    let now = laravel::time::Timestamp::from_second(1_734_700_000 + minutes * 60).unwrap();
+    app::storage::sample_at(now).await.unwrap();
+}
+
 #[laravel::test(app = sample_off)]
-async fn a_sample_of_zero_keeps_nothing(app: Application) {
-    send_json(&request("r_dropped")).await;
+async fn the_sample_leaves_out_ordinary_traces_once_they_are_quiet(app: Application) {
+    send_json(&part("ordinary", "a", 0, &json!({}))).await;
     app.tick("wiretap-drain").await.unwrap();
 
-    app.get("/api/traces").await.assert_ok().assert_json_count(0);
-    app.get("/api/traces/r_dropped").await.assert_not_found();
+    sample_after(9).await;
+    app.get("/api/traces/ordinary").await.assert_ok();
+
+    sample_after(11).await;
+    app.get("/api/traces/ordinary").await.assert_not_found();
+    let spans = laravel_duckdb::query!("SELECT count(*) FROM spans")
+        .scalar::<i64>()
+        .await
+        .unwrap();
+    assert_eq!(spans, Some(0));
+}
+
+#[laravel::test(app = sample_off)]
+async fn the_sample_keeps_what_failed_or_was_slow(app: Application) {
+    let job = |more: Value| {
+        let mut job = json!({"kind": "job", "name": "App\\Jobs\\Ship", "status": null});
+        job.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        job
+    };
+    for (trace_id, more) in [
+        ("status", json!({"status": 500})),
+        ("error", job(json!({"error": "Boom"}))),
+        ("slow", json!({"duration_ms": 1500.0})),
+        ("exit", json!({"kind": "command", "status": 1})),
+        ("long-job", job(json!({"duration_ms": 1500.0}))),
+        ("not-found", json!({"status": 404})),
+    ] {
+        send_json(&part(trace_id, "a", 0, &more)).await;
+    }
+    let mut loops = part("n-plus-one", "a", 0, &json!({}));
+    loops["spans"] = (0..5)
+        .map(|i| {
+            json!({"trace_id": "n-plus-one", "span_id": format!("q{i}"), "parent_span_id": "a", "kind": "query",
+            "name": "select * from users where id = ?", "started_at": 1_734_700_000.0, "duration_ms": 1.0,
+            "attributes": {"bindings": [i]}})
+        })
+        .collect();
+    send_json(&loops).await;
+    let mut logged = part("logged", "a", 0, &json!({}));
+    logged["spans"][0]["kind"] = json!("log");
+    logged["spans"][0]["status"] = json!("error");
+    send_json(&logged).await;
+    let mut query = part("slow-query", "a", 0, &json!({}));
+    query["spans"][0]["duration_ms"] = json!(150.0);
+    send_json(&query).await;
+    app.tick("wiretap-drain").await.unwrap();
+
+    sample_after(15).await;
+
+    for kept in ["status", "error", "slow", "exit", "n-plus-one", "logged", "slow-query"] {
+        app.get(format!("/api/traces/{kept}")).await.assert_ok();
+    }
+    for left_out in ["long-job", "not-found"] {
+        app.get(format!("/api/traces/{left_out}")).await.assert_not_found();
+    }
+}
+
+#[laravel::test(app = sample_off)]
+async fn a_part_that_failed_later_keeps_the_whole_trace(app: Application) {
+    send_json(&part("shop", "request", 0, &json!({}))).await;
+    app.tick("wiretap-drain").await.unwrap();
+    sample_after(8).await;
+
+    // The job of the request, from another app, runs before the trace is quiet.
+    send_json(&part(
+        "shop",
+        "job",
+        9,
+        &json!({"kind": "job", "parent_span_id": "request", "error": "Boom"}),
+    ))
+    .await;
+    app.tick("wiretap-drain").await.unwrap();
+    sample_after(12).await;
+    sample_after(30).await;
+
+    app.get("/api/traces/shop")
+        .await
+        .assert_ok()
+        .assert_json_count_at("traces", 2);
+}
+
+#[laravel::test(app = with_spool)]
+async fn without_a_sample_everything_stays(app: Application) {
+    send_json(&part("ordinary", "a", 0, &json!({}))).await;
+    app.tick("wiretap-drain").await.unwrap();
+
+    sample_after(30).await;
+
+    app.get("/api/traces/ordinary").await.assert_ok();
 }
 
 #[laravel::test(app = with_spool)]

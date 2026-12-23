@@ -37,7 +37,7 @@ docker run -d --name wiretap \
 - The app pushes with `RPUSH` and keeps the list at `WIRETAP_REDIS_MAX_LENGTH` payloads (10,000 by default): while nobody reads it, the
   oldest go first, so the app's Redis doesn't fill up.
 - The server takes them oldest first with `BLPOP`, one reader for the whole server. Each payload goes the way one sent to
-  `POST /ingest` goes: format v1 or v2, at most 50 MB unzipped, `WIRETAP_SAMPLE` applied, held in memory and then on disk until it is
+  `POST /ingest` goes: format v1 or v2, at most 50 MB unzipped, held in memory and then on disk until it is
   written. One that can't be read lands in `rejected/` in `WIRETAP_SPOOL_PATH`, with the reason beside it.
 - When Redis can't be reached, or the connection drops, the server logs it and tries again after 1 second, then 2, 4, up to 30 seconds
   between tries. The web interface and the other ports go on as before.

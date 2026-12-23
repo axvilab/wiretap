@@ -3,6 +3,14 @@
 The adapters have changelogs of their own: [PHP](https://github.com/axvilab/wiretap-laravel/blob/main/CHANGELOG.md),
 [Rust](https://github.com/axvilab/wiretap-laravel-rs/blob/main/CHANGELOG.md), [Go](https://github.com/axvilab/wiretap-laravel-go/blob/main/CHANGELOG.md).
 
+## Unreleased
+
+### Server (`ghcr.io/axvilab/wiretap`)
+- `WIRETAP_SAMPLE` leaves out ordinary traces only. One with an error, a slow request or query, or an N+1 loop is always kept, with all its
+  parts. Before, the share applied to every trace, so `0.2` lost four errors in five. Traces are stored as they come and looked at after 10
+  quiet minutes, so expect to see, and store, more of them than before.
+- A loop over a masked column (`where email = ?`) is an N+1 loop again, not duplicates.
+
 ## 0.2.2 - 2026-12-22
 
 - The PHP, Laravel Rust and Laravel Go adapters have repositories of their own. The Go module is now

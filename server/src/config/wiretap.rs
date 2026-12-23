@@ -49,7 +49,8 @@ pub struct Wiretap {
     #[env("WIRETAP_MAX_SIZE")]
     pub max_size: Option<ByteSize>,
 
-    /// The share of traces kept, from `0` to `1`. A trace is kept or dropped whole.
+    /// The share of ordinary traces kept, from `0` to `1`. A trace that failed or was slow is
+    /// always kept. A trace is kept or dropped whole.
     #[env("WIRETAP_SAMPLE", default = 1.0)]
     pub sample: f64,
 

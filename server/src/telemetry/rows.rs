@@ -111,14 +111,4 @@ impl Batch {
     pub fn is_empty(&self) -> bool {
         self.traces.is_empty() && self.spans.is_empty() && self.mails.is_empty()
     }
-
-    /// Keeps only the rows of traces `keep` accepts.
-    pub fn retain_traces(&mut self, mut keep: impl FnMut(&str) -> bool) {
-        let mut decided = std::collections::HashMap::new();
-        let mut keeps = |trace_id: &str| *decided.entry(trace_id.to_owned()).or_insert_with(|| keep(trace_id));
-        self.traces.retain(|trace| keeps(&trace.trace_id));
-        self.spans.retain(|span| keeps(&span.trace_id));
-        self.mails
-            .retain(|mail| mail.trace_id.as_deref().is_none_or(&mut keeps));
-    }
 }
