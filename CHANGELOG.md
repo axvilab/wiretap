@@ -3,7 +3,7 @@
 The adapters have changelogs of their own: [PHP](https://github.com/axvilab/wiretap-laravel/blob/main/CHANGELOG.md),
 [Rust](https://github.com/axvilab/wiretap-laravel-rs/blob/main/CHANGELOG.md), [Go](https://github.com/axvilab/wiretap-laravel-go/blob/main/CHANGELOG.md).
 
-## Unreleased
+## 0.2.3 - 2026-12-23
 
 ### Server (`ghcr.io/axvilab/wiretap`)
 - `WIRETAP_SAMPLE` leaves out ordinary traces only. One with an error, a slow request or query, or an N+1 loop is always kept, with all its
